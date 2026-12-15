@@ -4,7 +4,7 @@
 // runtime data absolute so canonicalizing a 404 fallback route cannot retarget
 // fetches to /course/data or /demo/data.
 const DATA_ROOT = '/data/';
-const CATALOG_INDEX_URL = 'https://catalog.ung.edu/content.php?catoid=12&navoid=256';
+const CATALOG_INDEX_URL = 'https://catalog.ung.edu/content.php?catoid=42&navoid=1628';
 const SEARCH_PLACEHOLDERS = Object.freeze({
   courses: 'Search by Course Code or Title',
   professors: 'Search by Professor Name'

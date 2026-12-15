@@ -1,5 +1,19 @@
 [
   {
+    "courseCode": "ACCT 4320",
+    "officialTitle": "Advanced Financial Accounting [BBA]",
+    "description": "Study and application of financial recording and reporting for business combinations, emphasizing the cost approach of applying the purchase method; partnership accounting, including formation, operation, ownership changes and liquidation; and fund accounting for governmental entities. Study of International Financial Reporting Standards (IFRS) on related topics.",
+    "creditHours": "3",
+    "prerequisites": "ACCT 3320 and the successful completion of ACCT 2101, ACCT 2102, ECON 2105, ECON 2106, ENGL 1102, and MATH 2040 with a C or higher in each",
+    "corequisites": null,
+    "minimumGpa": "2.1 cumulative GPA; 2.0 institutional GPA",
+    "catalogEdition": "2013-2014 Undergraduate Catalog [Archived Catalog]",
+    "catalogYear": "2013-2014",
+    "catalogUrl": "https://catalog.ung.edu/preview_course_nopop.php?catoid=12&coid=12007",
+    "catalogUrlVerified": true,
+    "sourceUrl": "https://catalog.ung.edu/content.php?catoid=12&navoid=256"
+  },
+  {
     "courseCode": "ENTR 3010",
     "officialTitle": "Creativity, Innovation & Entrepreneurial Mindset",
     "description": "Develops entrepreneurial thinking through critical thinking, problem solving, creativity, innovation, and active application in corporate, social, and entrepreneurial contexts.",

@@ -1,15 +1,65 @@
 {
-  "mode": "public-demonstration",
+  "mode": "public-release",
   "public_demo": {
-    "enabled": true,
-    "liveAcademicData": false
+    "enabled": false,
+    "liveAcademicData": true
   },
-  "source": "Restricted source omitted from the public demonstration",
+  "source": "Sanitized historical course and instructor assignment records from UNG request INEF0002687",
   "prepared_on": "2026-12-14",
-  "source_records": 0,
-  "public_records": 0,
+  "source_records": 10943,
+  "public_records": 10943,
+  "distinct_course_codes": 2037,
+  "distinct_instructor_name_strings": 1076,
+  "records_without_instructor": 2050,
+  "records_by_term": {
+    "Fall 2026": 4963,
+    "Spring 2026": 4578,
+    "Summer 2026": 1402
+  },
+  "verified_ecore_classifications": 0,
+  "available_grade_distributions": 0,
+  "included_fields": {
+    "courses": [
+      "course_code",
+      "titles",
+      "departments",
+      "terms",
+      "instructor_names",
+      "source_record_count"
+    ],
+    "offerings": [
+      "term_code",
+      "term",
+      "course_code",
+      "subject",
+      "course_number",
+      "title",
+      "instructor_name",
+      "instructor_status",
+      "course_department"
+    ]
+  },
+  "excluded_fields": [
+    "CRN",
+    "crn",
+    "source_row",
+    "record_id",
+    "registration_institution",
+    "provider",
+    "delivery_format",
+    "section_number",
+    "session",
+    "shared_ecore_section_id",
+    "course_instructor_offered",
+    "classification_note",
+    "grade_data_status"
+  ],
   "notes": [
-    "Academic course, instructor, and grade records are intentionally omitted pending redistribution approval.",
-    "The About experience and #demo/sample profile use fictional demonstration values only."
+    "These are historical recorded teaching assignments, not current availability or future teaching commitments.",
+    "CRNs, source-row identifiers, private workbook metadata, student information, and grade distributions are excluded.",
+    "Course departments are source-listed teaching departments and are not professor home-department appointments.",
+    "Blank instructor fields remain unlisted; they do not establish eCore delivery.",
+    "Professor names are source-listed identity strings and are not independently verified stable person identifiers.",
+    "Student Experience, GPA, Grade Distribution, and review data remain unavailable for real records."
   ]
 }

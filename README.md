@@ -2,9 +2,9 @@
 
 Your academic navigator.
 
-[Live Demo](https://myclassnavigator.github.io/) · [Interactive Pitch](https://myclassnavigator.github.io/#about) · [Sample Profile](https://myclassnavigator.github.io/#demo/sample) · [Founder’s LinkedIn](https://www.linkedin.com/in/vytdo/)
+[Live Demo](https://myclassnavigator.github.io/) · [Interactive Pitch](https://myclassnavigator.github.io/#about) · [Sample Profile](https://myclassnavigator.github.io/#demo/sample) · [Founder's LinkedIn](https://www.linkedin.com/in/vytdo/)
 
-> The website, Interactive Pitch, and Sample Profile links are pending publication. The public repository is [MyClassNavigator/myclassnavigator.github.io](https://github.com/MyClassNavigator/myclassnavigator.github.io), and the organization is [MyClassNavigator](https://github.com/MyClassNavigator).
+> The v0.2 academic-data update is pending publication. The public repository is [MyClassNavigator/myclassnavigator.github.io](https://github.com/MyClassNavigator/myclassnavigator.github.io), and the organization is [MyClassNavigator](https://github.com/MyClassNavigator).
 
 ## About
 
@@ -18,11 +18,11 @@ Student Experience gives context around workload, teaching style, difficulty, an
 
 ## Product preview
 
-Founder-approved exact-viewport screenshots are not included in this public release candidate. Product captures remain private until the final visual review is complete.
+Founder-approved exact-viewport screenshots are not included in this public release. Product captures remain private until the final visual review is complete.
 
 ## Current features
 
-- Historical course and instructor search when approved data is available.
+- Historical course and instructor search across the reviewed Spring, Summer, and Fall 2026 assignment records.
 - Course and professor profile composition with scope-aware tabs and unavailable-data states.
 - Separate Student Experience and Average GPA perspectives.
 - Fictional About showcase and canonical `#demo/sample` profile.
@@ -35,7 +35,6 @@ Public reviews, enrollment verification, persistent accounts, transcripts, uploa
 
 ## Roadmap
 
-- Founder-approved GitHub repositories and public deployment.
 - Additional verified academic sources with documented redistribution rights and population definitions.
 - Moderated public reviews with privacy, consent, abuse-prevention, and retention policies.
 - Accounts and cross-device features only after security and consent review.
@@ -43,9 +42,11 @@ Public reviews, enrollment verification, persistent accounts, transcripts, uploa
 
 ## Data transparency
 
-- The public demonstration mode contains no source instructor spreadsheet or derived academic records.
-- Real academic records remain unavailable until redistribution rights and compatible source records are approved.
+- The public release contains a sanitized export of historical course and instructor assignment relationships from UNG institutional data request INEF0002687.
+- The export contains course codes, source-listed titles, source-listed teaching departments, terms, and instructor names. It excludes the original workbook, CRNs, source-row identifiers, student information, private correspondence, and grade distributions.
+- These records describe historical recorded teaching assignments, not current availability or future teaching commitments.
 - About and `#demo/sample` values are fictional interface demonstrations and are never attached to real professors.
+- Real Student Experience, GPA, Grade Distribution, and review data remain unavailable unless separately verified and authorized.
 - Temporary reviews remain in memory on the current page and disappear on refresh.
 - Self-Reported Grade is optional and never changes official GPA, grade distributions, rating calculations, or verified academic data.
 - All unavailable information is labeled as unavailable rather than invented.
@@ -64,13 +65,13 @@ HTML, CSS, and JavaScript. The application is dependency-free, uses relative ass
 
 ## Copyright and usage
 
-Copyright © 2026 Vy Do.
+Copyright (c) 2026 Vy Do.
 
 All rights reserved with respect to original MyClassNavigator materials owned by the author.
 
 Third-party materials remain subject to their respective ownership and licensing terms.
 
-This is not an open-source software release. Historical contributor attribution and any legally required acknowledgments remain preserved in private records pending founder review.
+This is not an open-source software release. Historical contributor attribution and any legally required acknowledgments remain preserved in private records.
 
 ---
 

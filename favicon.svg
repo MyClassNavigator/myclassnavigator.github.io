@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="favicon-title">
+  <title id="favicon-title">MyClassNavigator compass</title>
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#F7F7F2" stroke="#DCDDD5" stroke-width="3"/>
+  <circle cx="32" cy="32" r="20" fill="none" stroke="#365CC2" stroke-width="3"/>
+  <path d="m40.5 23.5-5.8 13-11.2 4 5.8-13z" fill="#365CC2" stroke="#202522" stroke-width="2" stroke-linejoin="round"/>
+  <circle cx="32" cy="32" r="2.5" fill="#202522"/>
+</svg>

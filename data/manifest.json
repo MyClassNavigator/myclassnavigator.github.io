@@ -1,0 +1,15 @@
+{
+  "mode": "public-demonstration",
+  "public_demo": {
+    "enabled": true,
+    "liveAcademicData": false
+  },
+  "source": "Restricted source omitted from the public demonstration",
+  "prepared_on": "2026-12-14",
+  "source_records": 0,
+  "public_records": 0,
+  "notes": [
+    "Academic course, instructor, and grade records are intentionally omitted pending redistribution approval.",
+    "The About experience and #demo/sample profile use fictional demonstration values only."
+  ]
+}

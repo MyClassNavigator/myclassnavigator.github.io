@@ -1,0 +1,47 @@
+[
+  {
+    "courseCode": "ENTR 3010",
+    "officialTitle": "Creativity, Innovation & Entrepreneurial Mindset",
+    "description": "Develops entrepreneurial thinking through critical thinking, problem solving, creativity, innovation, and active application in corporate, social, and entrepreneurial contexts.",
+    "creditHours": "3",
+    "prerequisites": "Minimum of 60 earned credit hours",
+    "corequisites": null,
+    "minimumGpa": null,
+    "catalogEdition": "2026-2027 Undergraduate Catalog",
+    "catalogYear": "2026-2027",
+    "catalogUrl": "https://catalog.ung.edu/preview_course_nopop.php?catoid=42&coid=98186",
+    "catalogUrlVerified": true,
+    "sourceUrl": "https://catalog.ung.edu/content.php?catoid=42&navoid=1628",
+    "verifiedAt": "2026-12-14"
+  },
+  {
+    "courseCode": "ENTR 3030",
+    "officialTitle": "Launching a New Venture",
+    "description": "Develops a viable business plan through hands-on application, culminating in student teams pitching their plan to a panel of business professionals.",
+    "creditHours": "3",
+    "prerequisites": "ENTR 3020 with a grade of C or higher",
+    "corequisites": null,
+    "minimumGpa": null,
+    "catalogEdition": "2026-2027 Undergraduate Catalog",
+    "catalogYear": "2026-2027",
+    "catalogUrl": "https://catalog.ung.edu/preview_course_nopop.php?catoid=42&coid=97944",
+    "catalogUrlVerified": true,
+    "sourceUrl": "https://catalog.ung.edu/content.php?catoid=42&navoid=1628",
+    "verifiedAt": "2026-12-14"
+  },
+  {
+    "courseCode": "ENTR 6010",
+    "officialTitle": "Creativity and Innovation",
+    "description": "Develops an understanding of creativity and innovation in organizations, including how ideas can become viable solutions, improved operations, or market growth.",
+    "creditHours": "3",
+    "prerequisites": null,
+    "corequisites": null,
+    "minimumGpa": null,
+    "catalogEdition": "Fall 2026 - Summer 2027 Graduate Catalog",
+    "catalogYear": "2026-2027",
+    "catalogUrl": "https://catalog.ung.edu/preview_course_nopop.php?catoid=43&coid=99913",
+    "catalogUrlVerified": true,
+    "sourceUrl": "https://catalog.ung.edu/content.php?catoid=43&navoid=1686",
+    "verifiedAt": "2026-12-14"
+  }
+]

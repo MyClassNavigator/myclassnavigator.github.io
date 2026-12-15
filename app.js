@@ -2750,7 +2750,7 @@ function resultText(result) {
   const aliasText = aliases.length ? `Search alias: ${aliases.join(', ')}` : '';
   const departmentInfo = professorDepartmentInfo(result.professor);
   const departmentText = departmentInfo.displayed.length
-    ? `${departmentInfo.source === 'official' ? 'Department' : 'Teaching Department(s)'}: ${departmentInfo.displayed.join(' · ')}`
+    ? departmentInfo.displayed.join(' · ')
     : 'Department not available';
   return {
     heading: formatInstructorName(result.professor.name, result.professor),
@@ -2791,7 +2791,6 @@ function suggestionOptionMarkup(form, result, index) {
     <button type="button" id="${form.dataset.searchForm}-option-${index}" class="search-result" role="option" aria-selected="false" aria-posinset="${index + 1}" data-result-index="${index}">
       <strong>${escapeHtml(heading)}</strong><span>${escapeHtml(detail)}</span>
     </button>
-    ${renderResultBookmark(result, heading)}
   </li>`;
 }
 
@@ -4190,7 +4189,7 @@ function renderProfessorPage(focusHeading = false, preserveScroll = false) {
     : departmentInfo.displayed.length === 1 ? 'Teaching Department' : 'Teaching Departments';
   departmentNode.hidden = !departmentInfo.displayed.length;
   departmentNode.textContent = departmentInfo.displayed.length
-    ? `${departmentLabel}: ${departmentInfo.displayed.join(' · ')}`
+    ? departmentInfo.displayed.join(' · ')
     : '';
   departmentNode.title = departmentInfo.source === 'teaching'
     ? 'Source-listed teaching departments. This does not establish an official home department.'
@@ -4200,9 +4199,7 @@ function renderProfessorPage(focusHeading = false, preserveScroll = false) {
     ? departmentInfo.teaching.filter(department => !departmentInfo.official.includes(department))
     : [];
   teachingNode.hidden = !additionalTeaching.length;
-  teachingNode.textContent = additionalTeaching.length
-    ? `Teaching Departments: ${additionalTeaching.join(' · ')}`
-    : '';
+  teachingNode.textContent = additionalTeaching.join(' · ');
   const courses = professorCourses(professor.name);
   const validCourseCodes = courses.map(course => course.course_code);
   if (!validCourseCodes.includes(state.professorSelectedCourse)) state.professorSelectedCourse = '';
@@ -4268,9 +4265,9 @@ function renderProfessorPage(focusHeading = false, preserveScroll = false) {
     ? courseTitles(selectedCourse)
     : distinct(courses.flatMap(courseTitles));
   const detailDepartment = departmentInfo.source === 'official'
-    ? 'An official department is shown above; teaching departments come from matching course records.'
+    ? 'An official department is shown above; Teaching Departments come from matching course records.'
     : departmentInfo.source === 'teaching'
-      ? 'Teaching departments come from matching course records; they are not an official faculty appointment.'
+      ? 'Teaching Departments come from matching course records; they are not an official faculty appointment.'
       : 'No department information is available in the source records.';
   document.getElementById('professorDataDetailsText').innerHTML = renderDataDetailsFields([
     ['Source', DATA_SOURCE_CONFIG.publicSource],

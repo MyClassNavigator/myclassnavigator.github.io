@@ -883,6 +883,15 @@
     .course-info-catalog:hover svg,
     .course-catalog-link:hover svg { transform: translate(2px, -2px); }
     .course-identity .course-code { margin-bottom: 6px; font-size: clamp(1.1rem, 2vw, 1.35rem); font-weight: 600; letter-spacing: .02em; }
+    .course-requirement-wrap { position: relative; display: inline-flex; margin-left: 10px; vertical-align: middle; }
+    .course-requirement-indicator { display: inline-flex; align-items: center; gap: 5px; padding: 0; border: 0; color: var(--requirement-color, var(--muted)); background: transparent; font: inherit; font-size: .72rem; font-weight: 650; cursor: pointer; }
+    .course-requirement-indicator:hover, .course-requirement-indicator:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
+    .course-requirement-indicator:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; border-radius: 3px; }
+    .course-requirement-icon { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: 0 0 auto; }
+    .course-requirement-popover { position: absolute; z-index: 22; top: calc(100% + 10px); left: 0; width: min(320px, calc(100vw - 32px)); padding: 11px 13px; border: 1px solid var(--border); border-radius: var(--radius-panel); color: var(--text); background: var(--surface-elevated); box-shadow: var(--shadow-popover); font-size: .78rem; font-weight: 400; line-height: 1.5; }
+    .course-requirement-popover[hidden] { display: none; }
+    .professor-course-chip-requirement { display: inline-flex; align-items: center; gap: 4px; font-size: .68rem; font-weight: 650; }
+    .professor-course-chip-requirement .course-requirement-icon { width: 12px; height: 12px; }
     .course-identity .course-title { margin-bottom: 7px; font-size: clamp(1.6rem, 3vw, 2rem); font-weight: 650; }
     .course-department { margin: 0; color: var(--accent); font-size: 1.05rem; line-height: 1.4; }
     .course-department strong { display: none; margin-right: 5px; color: var(--text); font-size: .78rem; font-weight: 600; }
@@ -1141,7 +1150,7 @@
       letter-spacing: var(--profile-metric-tracking);
       font-variant-numeric: tabular-nums;
     }
-    .profile-primary-metric.is-unavailable .profile-metric-number { color: var(--muted-2); }
+    .profile-primary-metric.is-unavailable .profile-metric-number { color: var(--accent); }
     .profile-metric-scale {
       color: var(--muted);
       font-size: 1rem;
@@ -2577,6 +2586,84 @@
     .demo-heading { margin-bottom: 22px; }
     .demo-heading h1 { margin: 8px 0; font-size: clamp(2rem, 5vw, 3.2rem); letter-spacing: -.05em; }
     #demoPage .demo-context-note { margin: 6px 0 0; font-size: .8rem; font-weight: 400; line-height: 1.5; color: var(--muted); background: transparent; border: 0; padding: 0; }
+    .demo-search-surface { margin: 0 0 24px; }
+    .demo-search { width: min(100%, 760px); margin: 0; }
+    .demo-search .mode-switch { margin-bottom: 10px; }
+    .demo-search .mode-option { padding-inline: 12px; }
+    .demo-search .search-results { top: calc(100% + 8px); }
+    .demo-suggested-searches { display: flex; align-items: center; flex-wrap: wrap; gap: 7px 10px; margin-top: 10px; color: var(--muted); font-size: .78rem; }
+    .demo-suggested-searches button { border: 0; padding: 0; color: var(--brand-primary); background: transparent; font: inherit; font-weight: 650; cursor: pointer; }
+    .demo-suggested-searches button:hover { text-decoration: underline; }
+    #demoProfessorSearchMount { margin: 0 0 24px; }
+    .guided-discovery { width: min(100%, 920px); margin: 0 auto; padding: 56px 24px 96px; }
+    .discovery-section { scroll-margin-top: calc(var(--navigation-height, 76px) + 24px); }
+    .discovery-copy { max-width: 680px; margin: 0 auto 30px; text-align: center; }
+    .discovery-copy h1,
+    .discovery-section-heading h2 { margin: 0; color: var(--text); letter-spacing: -.03em; }
+    .discovery-copy h1 { font-size: clamp(2rem, 5vw, 3.5rem); }
+    .discovery-copy p,
+    .discovery-section-heading > p,
+    .discovery-section-heading + p { margin: 12px 0 0; color: var(--muted); line-height: 1.6; }
+    .discovery-direction-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; max-width: 760px; margin: 0 auto; }
+    .discovery-direction-card,
+    .discovery-record-card,
+    .discovery-course-option { display: grid; gap: 7px; text-align: left; border: 1px solid var(--border); border-radius: 18px; background: var(--surface); color: var(--text); cursor: pointer; transition: border-color 180ms ease, background 180ms ease, transform 180ms ease; }
+    .discovery-direction-card { min-height: 142px; padding: 24px; }
+    .discovery-direction-card strong { font-size: 1.05rem; }
+    .discovery-direction-card span,
+    .discovery-record-card span,
+    .discovery-course-option span,
+    .discovery-course-option small { color: var(--muted); line-height: 1.45; }
+    .discovery-direction-card:hover,
+    .discovery-direction-card:focus-visible,
+    .discovery-record-card:hover,
+    .discovery-record-card:focus-visible,
+    .discovery-course-option:hover,
+    .discovery-course-option:focus-visible { border-color: var(--brand-primary); background: var(--surface-selected); transform: translateY(-2px); }
+    .discovery-direction-card:focus-visible,
+    .discovery-record-card:focus-visible,
+    .discovery-course-option:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+    .discovery-skip { display: block; margin: 24px auto 0; border: 0; background: transparent; color: var(--brand-primary); text-decoration: underline; cursor: pointer; }
+    .discovery-search-form { margin: 0 auto; width: min(100%, 760px); }
+    .discovery-section-heading { margin: 0 auto 20px; max-width: 760px; }
+    .discovery-section-heading h2 { font-size: clamp(1.55rem, 3vw, 2.25rem); }
+    .discovery-context-label { margin: 0 0 8px; color: var(--brand-primary); font-size: .78rem; font-weight: 650; letter-spacing: .02em; }
+    .discovery-result-list { max-width: 760px; margin: 0 auto; }
+    .discovery-result-options { display: grid; gap: 10px; }
+    .discovery-record-card { grid-template-columns: minmax(0, 1fr) auto; align-items: center; width: 100%; padding: 16px 18px; }
+    .discovery-record-card span { grid-column: 1 / -1; font-size: .86rem; }
+    .discovery-empty { margin: 0; padding: 18px; border: 1px dashed var(--border); border-radius: 14px; color: var(--muted); background: var(--surface-inset); }
+    .discovery-professor-identity { display: grid; gap: 4px; max-width: 760px; margin: 0 auto 20px; padding: 18px 20px; border-left: 2px solid var(--brand-primary); background: var(--surface-inset); }
+    .discovery-professor-identity strong { color: var(--text); font-size: 1.15rem; }
+    .discovery-professor-identity span { color: var(--muted); font-size: .88rem; }
+    .discovery-course-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; max-width: 760px; margin: 0 auto; }
+    .discovery-course-option { min-width: 0; padding: 17px; }
+    .discovery-course-option strong { color: var(--brand-primary); }
+    .discovery-course-option small { font-size: .76rem; }
+    .discovery-overall-action,
+    .discovery-context-action { display: block; margin: 18px auto 0; padding: 10px 16px; border: 1px solid var(--border); border-radius: 999px; background: transparent; color: var(--brand-primary); cursor: pointer; }
+    .discovery-overall-action:hover,
+    .discovery-overall-action:focus-visible,
+    .discovery-context-action:hover,
+    .discovery-context-action:focus-visible { border-color: var(--brand-primary); background: var(--surface-selected); }
+    .discovery-profile-context { max-width: 760px; margin: 28px auto 34px; padding: 22px 24px; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+    .discovery-profile-context .discovery-section-heading { margin-bottom: 0; }
+    .discovery-profile-context .discovery-section-heading > p:last-child { margin-top: 8px; }
+    .discovery-profile-actions { min-height: 1px; }
+    .discovery-context-hint { margin: 18px 0 0; color: var(--muted); font-size: .86rem; }
+    @media (prefers-reduced-motion: reduce) {
+      .discovery-direction-card,
+      .discovery-record-card,
+      .discovery-course-option { transition: none; }
+      .discovery-direction-card:hover,
+      .discovery-record-card:hover,
+      .discovery-course-option:hover { transform: none; }
+    }
+    @media (max-width: 680px) {
+      .guided-discovery { padding-inline: 16px; }
+      .discovery-direction-grid,
+      .discovery-course-options { grid-template-columns: 1fr; }
+    }
     .demo-overview { margin: 0 0 18px; color: var(--muted); font-size: .85rem; }
     .demo-tabs { margin-top: 18px; }
     .demo-panel { display: none; padding-top: 22px; }
@@ -2622,12 +2709,12 @@
     .grade-column[data-tooltip]:focus-visible::after { opacity: 1; transform: translate(-50%, 0); }
     .grade-column .grade-percent, .grade-column .grade-count { color: var(--muted); font-size: .72rem; text-align: center; }
     .grade-column .grade-label { font-size: .9rem; }
-    .vertical-grade-table.unavailable-chart { grid-template-columns: 1fr; align-items: center; min-height: 202px; }
-    .vertical-grade-table.unavailable-chart .empty-box { width: 100%; }
+    .grade-column.is-unavailable .vertical-track { background: var(--surface-inset); }
     .distribution-scale { color: var(--muted-2); font-size: .7rem; }
     .spark-bars { display: inline-grid; grid-template-columns: repeat(6, 6px); align-items: end; gap: 3px; width: max-content; height: 30px; padding: 0 1px 1px; border-bottom: 1px solid var(--border); vertical-align: middle; }
     .spark-bar { display: block; width: 100%; min-height: 0; border-radius: 4px 4px 2px 2px; opacity: 1; transform-origin: bottom; animation: spark-bar-in var(--transition-normal) ease both; }
     .spark-bars-unavailable { display: inline-flex; align-items: center; width: auto; height: 30px; padding: 0 8px; border: 1px dashed var(--border); border-radius: var(--radius-pill); color: var(--muted-2); font-size: .68rem; white-space: nowrap; }
+    .spark-bars-empty .spark-bar { height: 0; background: transparent; border-top: 1px solid var(--border); }
     .gpa-summary .spark-bars { margin: 4px 0 14px; }
 
     /* V7.0 Paper & Ink visual refinement. Keep this scoped to the independent
@@ -3163,6 +3250,7 @@
     .difficulty-scale span.is-active { background: var(--brand-primary); }
     .experience-metric.is-unavailable .difficulty-scale span { background: repeating-linear-gradient(135deg, transparent 0 4px, var(--border-subtle) 4px 7px), var(--surface-inset); }
     .experience-availability { margin: 16px 0 0; color: var(--muted); font-size: .8rem; line-height: 1.45; }
+    .experience-summary.is-unavailable .experience-availability { display: none; }
     .professor-course-picker-mount { margin-top: 28px; }
     .professor-course-picker-mount .professor-course-picker-head { align-items: baseline; }
     .professor-course-picker-mount .professor-course-list { margin-top: 9px; }
@@ -3351,6 +3439,9 @@
     .transparency-disclosure summary { width: fit-content; color: var(--accent); cursor: pointer; font-size: .82rem; font-weight: 650; }
     .transparency-disclosure p { max-width: 780px; margin: 14px 0 0; color: var(--muted-2); font-size: .8rem; line-height: 1.55; }
     .closing-footer { margin: 22px 0 0; color: var(--muted-2); font-size: .72rem; }
+    .closing-footer-github { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; color: var(--muted-2); font-size: .72rem; text-decoration: none; }
+    .closing-footer-github:hover, .closing-footer-github:focus-visible { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+    .closing-footer-github svg { width: 14px; height: 14px; fill: currentColor; flex: 0 0 auto; }
     .about-note { color: var(--muted-2) !important; font-size: .85rem !important; }
     .reveal { opacity: 1; transform: none; transition: opacity .7s ease, transform .7s ease; }
     .reveal.pending { opacity: 0; transform: translateY(18px); }
@@ -3409,6 +3500,7 @@
       .data-details-fields dt { padding-bottom: 3px; border-bottom: 0; }
       .data-details-fields dd { padding-top: 0; }
       .vertical-grade-table { gap: 4px; }
+      .grade-column[data-tooltip]::after { width: 100%; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
       .nav-search .search-results { left: 0; }
       .filter-toolbar { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
       .filter-toolbar:not(.mobile-filters-open) > .field { display: none; }

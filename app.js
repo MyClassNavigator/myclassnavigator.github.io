@@ -1,6 +1,9 @@
 'use strict';
 
-const DATA_ROOT = './data/';
+// GitHub Pages serves every clean path through the root index document. Keep
+// runtime data absolute so canonicalizing a 404 fallback route cannot retarget
+// fetches to /course/data or /demo/data.
+const DATA_ROOT = '/data/';
 const CATALOG_INDEX_URL = 'https://catalog.ung.edu/content.php?catoid=12&navoid=256';
 const SEARCH_PLACEHOLDERS = Object.freeze({
   courses: 'Search by Course Code or Title',
@@ -51,9 +54,9 @@ const PRODUCT_CONFIG = Object.freeze({
 });
 
 const PUBLIC_DEMO_ROUTES = Object.freeze({
-  home: '#home',
-  sample: '#demo/sample',
-  about: '#about'
+  home: '/',
+  sample: '/demo/sample',
+  about: '/about'
 });
 // Private development remains data-enabled by default. The sanitized public
 // manifest explicitly opts into demonstration mode; an empty dataset alone is
@@ -212,8 +215,51 @@ function applyProductConfig() {
   renderHomeShowcase();
 }
 const PROFESSOR_SEARCH_ALIASES = new Map([
-  ['Doc Champagne', 'Champagne, Matthew V']
+  ['Doc Champagne', 'Champagne, Matthew V'],
+  ['Matthew Champagne', 'Champagne, Matthew V'],
+  ['Champagne, Matthew V', 'Champagne, Matthew V']
 ]);
+const DATA_SCOPE = Object.freeze({ ACTUAL: 'actual', DEMO: 'demo' });
+const DISCOVERY_STAGE = Object.freeze({
+  INTRO: 'intro',
+  SEARCH: 'search',
+  RESULTS: 'results',
+  COURSE_SELECTION: 'course-selection',
+  PROFILE: 'profile',
+  INSTRUCTORS: 'instructors'
+});
+const DISCOVERY_COPY = Object.freeze({
+  courses: Object.freeze({
+    label: 'Search by Course',
+    headline: 'Which class are you looking for?',
+    placeholder: 'Search a course code or title...',
+    suggestion: 'ENTR 3010'
+  }),
+  professors: Object.freeze({
+    label: 'Search by Professor',
+    headline: 'Who are you looking for?',
+    placeholder: 'Search a professor name...',
+    suggestion: 'Doc Champagne'
+  })
+});
+const discoveryState = {
+  active: false,
+  dataMode: DATA_SCOPE.ACTUAL,
+  mode: null,
+  stage: DISCOVERY_STAGE.INTRO,
+  query: '',
+  results: [],
+  activeResultIndex: -1,
+  professorName: null,
+  courseCode: null,
+  perspective: null,
+  activeTab: 'experience',
+  selectedTerm: 'all',
+  returnContext: null,
+  transitionVersion: 0
+};
+let discoveryRevealAnimation = null;
+let discoveryRevealVersion = 0;
 const GRADE_POINTS = Object.freeze({ A: 4, B: 3, C: 2, D: 1, F: 0 });
 const GRADE_COLORS = Object.freeze({
   A: ACADEMIC_COLOR_SYSTEM.green,
@@ -253,9 +299,9 @@ const SAMPLE_PROFILE = Object.freeze({
 });
 const DEMO_COURSE_CODE = 'ENTR 3010';
 const DEMO_INSTRUCTORS = Object.freeze([
-  Object.freeze({ id: 'demo-doc', name: 'Doc Compass', grades: Object.freeze({ A: 12, B: 5, C: 2, D: 0, F: 0, W: 0 }), sections: 2, terms: Object.freeze(['Fall 2025', 'Spring 2026']) }),
-  Object.freeze({ id: 'demo-alex', name: 'Alex Maple', grades: Object.freeze({ A: 7, B: 6, C: 3, D: 1, F: 0, W: 1 }), sections: 2, terms: Object.freeze(['Fall 2025', 'Spring 2026']) }),
-  Object.freeze({ id: 'demo-jamie', name: 'Jamie Blue', grades: Object.freeze({ A: 3, B: 4, C: 3, D: 0, F: 1, W: 0 }), sections: 2, terms: Object.freeze(['Fall 2025', 'Spring 2026']) })
+  Object.freeze({ id: 'demo-doc', name: 'Doc Compass', grades: Object.freeze({ A: 12, B: 5, C: 2, D: 0, F: 0, W: 0 }), sections: 2, terms: Object.freeze(['Fall 2025', 'Spring 2026']), experience: Object.freeze({ ratings: Object.freeze({ 5: 3, 4: 1, 3: 0, 2: 0, 1: 0 }), difficulty: 2.4, wouldTakeAgainYes: 4 }) }),
+  Object.freeze({ id: 'demo-alex', name: 'Alex Maple', grades: Object.freeze({ A: 7, B: 6, C: 3, D: 1, F: 0, W: 1 }), sections: 2, terms: Object.freeze(['Fall 2025', 'Spring 2026']), experience: Object.freeze({ ratings: Object.freeze({ 5: 1, 4: 2, 3: 1, 2: 0, 1: 0 }), difficulty: 3.1, wouldTakeAgainYes: 3 }) }),
+  Object.freeze({ id: 'demo-jamie', name: 'Jamie Blue', grades: Object.freeze({ A: 3, B: 4, C: 3, D: 0, F: 1, W: 0 }), sections: 2, terms: Object.freeze(['Fall 2025', 'Spring 2026']), experience: Object.freeze({ ratings: Object.freeze({ 5: 1, 4: 0, 3: 2, 2: 0, 1: 1 }), difficulty: 2.7, wouldTakeAgainYes: 2 }) })
 ]);
 const GRADE_POPULATIONS = Object.freeze({
   ung_students_only: 'UNG students only',
@@ -276,6 +322,7 @@ const journalPage = document.getElementById('journalPage');
 const coursePage = document.getElementById('coursePage');
 const professorPage = document.getElementById('professorPage');
 const demoPage = document.getElementById('demoPage');
+const guidedDiscovery = document.getElementById('guidedDiscovery');
 const homeShowcase = document.getElementById('homeShowcase');
 const showcasePause = document.getElementById('showcasePause');
 const showcaseTrack = document.getElementById('showcaseTrack');
@@ -309,7 +356,7 @@ const supportForm = document.getElementById('supportForm');
 const supportTrigger = document.getElementById('supportTrigger');
 const experienceForm = document.getElementById('experienceForm');
 const reviewFormError = document.getElementById('reviewFormError');
-const searchForms = [...document.querySelectorAll('.search-form')];
+const searchForms = [...document.querySelectorAll('.search-form:not(.demo-search)')];
 const topbar = document.querySelector('.topbar');
 const topNav = document.querySelector('.topnav');
 const topNavLinks = [...document.querySelectorAll('.topnav-link')];
@@ -332,6 +379,7 @@ const navigationUi = {
   resizeTimer: 0
 };
 let openCourseInfo = null;
+let openCourseRequirements = null;
 
 const quickSearchState = {
   mode: 'professors',
@@ -505,19 +553,19 @@ function renderNavPopover(route) {
       <div class="nav-popover-details">
         <details class="nav-popover-detail">
           <summary><span>${navIcon('story')}Our Story</span><span class="nav-detail-plus" aria-hidden="true">+</span></summary>
-          <div><p>Navigator brings historical outcomes and student context together so the decision stays yours.</p><a href="#about" data-nav-route-link>Read our story <span aria-hidden="true">↗</span></a></div>
+          <div><p>Navigator brings historical outcomes and student context together so the decision stays yours.</p><a href="/about" data-nav-route-link>Read our story <span aria-hidden="true">↗</span></a></div>
         </details>
         <details class="nav-popover-detail">
           <summary><span>${navIcon('perspectives')}Two Perspectives</span><span class="nav-detail-plus" aria-hidden="true">+</span></summary>
-          <div><p>See academic outcomes and the learning experience as related, separate perspectives.</p><a href="#about?section=perspectives" data-nav-route-link>See the showcase <span aria-hidden="true">↗</span></a></div>
+          <div><p>See academic outcomes and the learning experience as related, separate perspectives.</p><a href="/about?section=perspectives" data-nav-route-link>See the showcase <span aria-hidden="true">↗</span></a></div>
         </details>
         <details class="nav-popover-detail">
           <summary><span>${navIcon('data')}Data &amp; Transparency</span><span class="nav-detail-plus" aria-hidden="true">+</span></summary>
-          <div><p>Source coverage, unavailable values, and limitations stay visible beside the information.</p><a href="#about?section=transparency" data-nav-route-link>Read the details <span aria-hidden="true">↗</span></a></div>
+          <div><p>Source coverage, unavailable values, and limitations stay visible beside the information.</p><a href="/about?section=transparency" data-nav-route-link>Read the details <span aria-hidden="true">↗</span></a></div>
         </details>
         <details class="nav-popover-detail">
           <summary><span>${navIcon('support')}Support Our Journey</span><span class="nav-detail-plus" aria-hidden="true">+</span></summary>
-          <div><p>Navigator stays access-first. Optional support is a future concept; no payments are enabled.</p><a href="#about?section=pricing" data-nav-route-link>See the access note <span aria-hidden="true">↗</span></a></div>
+          <div><p>Navigator stays access-first. Optional support is a future concept; no payments are enabled.</p><a href="/about?section=pricing" data-nav-route-link>See the access note <span aria-hidden="true">↗</span></a></div>
         </details>
       </div>`,
     journal: `
@@ -535,10 +583,13 @@ function renderNavPopover(route) {
         <article class="nav-popover-preview"><span>Coming Soon</span><strong>Is an easy A always worth it?</strong></article>
         <article class="nav-popover-preview"><span>Coming Soon</span><strong>Not every semester needs to be your hardest.</strong></article>
       </div>
-      <a class="nav-popover-link" href="#about?section=journal" data-nav-route-link>${navIcon('journal')}<span>Open the Journal</span><span aria-hidden="true">↗</span></a>`
+      <a class="nav-popover-link" href="/about?section=journal" data-nav-route-link>${navIcon('journal')}<span>Open the Journal</span><span aria-hidden="true">↗</span></a>`
   }[route] || '';
   const resolvedContent = route === 'navigator' ? renderNavigatorPopover() : content;
   navPopoverContent.innerHTML = resolvedContent;
+  navPopoverContent.querySelectorAll('a[href^="#"]').forEach(link => {
+    link.setAttribute('href', cleanRoute(link.getAttribute('href')));
+  });
   if (route === 'explore') {
     navPopoverContent.querySelectorAll('.nav-popover-actions [data-nav-search-mode]').forEach(action => action.remove());
   }
@@ -759,7 +810,7 @@ navPopoverContent?.addEventListener('click', event => {
   const demoAction = event.target.closest('[data-nav-demo]');
   if (demoAction) {
     closeNavigationPopover({ restoreFocus: false });
-    navigateToHash('#demo/sample');
+    navigateToHash('/demo/sample');
     return;
   }
   const routeLink = event.target.closest('[data-nav-route-link]');
@@ -868,6 +919,10 @@ const state = {
   currentCourse: null,
   currentProfessor: null,
   demoProfessorId: null,
+  demoSearchMode: 'courses',
+  demoSearchQuery: '',
+  demoSearchResults: [],
+  demoSearchActiveIndex: -1,
   professorSelectedCourse: '',
   professorActiveTab: 'experience',
   professorCoursesExpanded: false,
@@ -876,6 +931,7 @@ const state = {
   selectedPopulation: '',
   populationExplicit: false,
   gpaRange: 'all',
+  prerequisiteFilter: 'all',
   instructorTableView: 'overview',
   instructorSortKey: 'instructor',
   instructorSortDirection: 'asc',
@@ -1044,11 +1100,11 @@ function navigatorCount() {
 }
 
 function navigatorCourseHref(code) {
-  return `#course/${encodeURIComponent(code)}?instructor=all&term=all&tab=experience&sort=newest`;
+  return `/course/${encodeURIComponent(code)}?instructor=all&term=all&tab=experience&sort=newest`;
 }
 
 function navigatorProfessorHref(name) {
-  return `#professor/${encodeURIComponent(name)}?term=all&tab=experience`;
+  return `/professor/${encodeURIComponent(name)}?term=all&tab=experience`;
 }
 
 function updateNavigatorCount(animate = false) {
@@ -1107,10 +1163,9 @@ function profileShareHash() {
 }
 
 function profileShareUrl() {
-  const hash = profileShareHash();
-  if (!hash) return '';
-  const url = new URL(window.location.href);
-  url.hash = hash;
+  const route = profileShareHash();
+  if (!route) return '';
+  const url = new URL(route, window.location.origin);
   return url.toString();
 }
 
@@ -1259,7 +1314,7 @@ function professorPinHref(item) {
   const params = new URLSearchParams({ term: item.term || 'all', tab: 'experience' });
   if (item.courseCode) params.set('course', item.courseCode);
   if (item.population) params.set('population', item.population);
-  return `#professor/${encodeURIComponent(item.professorName)}?${params.toString()}`;
+  return `/professor/${encodeURIComponent(item.professorName)}?${params.toString()}`;
 }
 
 function professorPinSummary(item) {
@@ -1498,7 +1553,134 @@ function demoProfessorForId(id) {
 }
 
 function demoProfessorRoute(id, tab = 'experience') {
-  return `#demo/professor/${encodeURIComponent(id)}?course=${encodeURIComponent(DEMO_COURSE_CODE)}&tab=${tab}`;
+  return `/demo/professor/${encodeURIComponent(id)}?course=${encodeURIComponent(DEMO_COURSE_CODE)}&tab=${tab}`;
+}
+
+function demoCourseRoute(tab = 'experience') {
+  return tab === 'gpa' ? `/demo/sample?tab=gpa` : '/demo/sample';
+}
+
+function demoSearchResults(query = state.demoSearchQuery) {
+  const tokens = queryTokens(query);
+  if (!tokens.length) return [];
+  const results = [];
+  if (state.demoSearchMode === 'courses') {
+    const course = demoCourseRecord();
+    const searchable = queryTokens([
+      course.course_code,
+      courseTitle(course),
+      ...(course.titles || []),
+      ...(courseMetadata(course)?.departments || [])
+    ].join(' '));
+    if (tokens.every(token => searchable.some(value => value.includes(token)))) {
+      results.push({ type: 'course', source: 'demo', course });
+    }
+    if (state.dataStatus === 'ready') {
+      searchResults('courses', query)
+        .filter(result => normalizedCourseCode(result.course.course_code) !== normalizedCourseCode(DEMO_COURSE_CODE))
+        .slice(0, 8)
+        .forEach(result => results.push({ ...result, source: 'real' }));
+    }
+  } else {
+    DEMO_INSTRUCTORS.forEach(professor => {
+      const searchable = queryTokens(professor.name);
+      if (tokens.every(token => searchable.some(value => value.startsWith(token) || value.includes(token)))) {
+        results.push({ type: 'professor', source: 'demo', professor });
+      }
+    });
+    if (state.dataStatus === 'ready') {
+      searchResults('professors', query)
+        .slice(0, 8)
+        .forEach(result => results.push({ ...result, source: 'real' }));
+    }
+  }
+  return results.slice(0, 8);
+}
+
+function demoSearchResultText(result) {
+  if (result.source === 'demo') {
+    return result.type === 'course'
+      ? { heading: result.course.course_code, detail: `${courseTitle(result.course)} · Fictional sample course` }
+      : { heading: result.professor.name, detail: 'Fictional demo professor' };
+  }
+  return resultText(result);
+}
+
+function renderDemoSearchResults() {
+  const input = document.getElementById('demoSearchInput');
+  const popup = document.getElementById('demoSearchResults');
+  if (!input || !popup) return;
+  const results = state.demoSearchResults;
+  state.demoSearchActiveIndex = Math.min(state.demoSearchActiveIndex, results.length - 1);
+  if (!state.demoSearchQuery.trim()) {
+    popup.hidden = true;
+    input.setAttribute('aria-expanded', 'false');
+    popup.innerHTML = '';
+    return;
+  }
+  popup.hidden = false;
+  input.setAttribute('aria-expanded', 'true');
+  if (!results.length) {
+    popup.innerHTML = '<div class="no-results" role="status">No matching demo or academic profiles yet.</div>';
+    input.removeAttribute('aria-controls');
+    return;
+  }
+  const listId = 'demoSearchOptions';
+  input.setAttribute('aria-controls', listId);
+  popup.innerHTML = `<ul id="${listId}" class="search-options" role="listbox" aria-label="Demo search suggestions">${results.map((result, index) => {
+    const { heading, detail } = demoSearchResultText(result);
+    const selected = index === state.demoSearchActiveIndex;
+    return `<li role="none"><button type="button" class="search-result${selected ? ' is-active' : ''}" role="option" aria-selected="${String(selected)}" aria-posinset="${index + 1}" data-demo-result-index="${index}"><strong>${escapeHtml(heading)}</strong><span>${escapeHtml(detail)}</span></button></li>`;
+  }).join('')}</ul>`;
+  popup.querySelectorAll('[data-demo-result-index]').forEach(button => {
+    button.addEventListener('click', () => openDemoSearchResult(Number(button.dataset.demoResultIndex)));
+  });
+}
+
+function openDemoSearchResult(index) {
+  const result = state.demoSearchResults[Number(index)];
+  if (!result) return;
+  const input = document.getElementById('demoSearchInput');
+  if (input) {
+    input.value = '';
+    input.blur();
+  }
+  state.demoSearchQuery = '';
+  state.demoSearchResults = [];
+  state.demoSearchActiveIndex = -1;
+  if (result.source === 'demo') {
+    if (result.type === 'course') navigateToHash(demoCourseRoute());
+    else navigateToHash(demoProfessorRoute(result.professor.id));
+    return;
+  }
+  if (result.type === 'course') openCourse(result.course.course_code);
+  else openProfessor(result.professor.name);
+}
+
+function syncDemoSearchMode(mode) {
+  state.demoSearchMode = mode === 'professors' ? 'professors' : 'courses';
+  const input = document.getElementById('demoSearchInput');
+  document.querySelectorAll('#demoSearchForm [data-demo-search-mode]').forEach(button => {
+    button.setAttribute('aria-pressed', String(button.dataset.demoSearchMode === state.demoSearchMode));
+  });
+  if (input) {
+    input.placeholder = state.demoSearchMode === 'courses' ? 'Search the sample course' : 'Search a professor';
+    input.setAttribute('aria-label', state.demoSearchMode === 'courses' ? 'Search by Course' : 'Search by Professor');
+  }
+  state.demoSearchResults = demoSearchResults();
+  state.demoSearchActiveIndex = -1;
+  renderDemoSearchResults();
+}
+
+function mountDemoSearchSurface(isProfessorDemo = false) {
+  const surface = document.getElementById('demoSearchSurface');
+  const demoMount = document.getElementById('demoSearchMount');
+  const professorMount = document.getElementById('demoProfessorSearchMount');
+  const mount = isProfessorDemo ? professorMount : demoMount;
+  if (!surface || !mount) return;
+  mount.appendChild(surface);
+  if (professorMount) professorMount.hidden = !isProfessorDemo;
+  syncDemoSearchMode(state.demoSearchMode);
 }
 
 function sampleExperienceSummary() {
@@ -1513,6 +1695,484 @@ function sampleExperienceSummary() {
     wouldTakeAgain: responseCount ? wouldTakeAgainYes / responseCount * 100 : null,
     ratings
   };
+}
+
+function demoProfessorExperienceSummary(professor) {
+  const ratings = Object.fromEntries(EXPERIENCE_RATING_SCALE.map(({ value }) => [value, Number(professor?.experience?.ratings?.[value]) || 0]));
+  const responseCount = Object.values(ratings).reduce((total, count) => total + count, 0);
+  const qualityTotal = Object.entries(ratings).reduce((total, [rating, count]) => total + Number(rating) * count, 0);
+  const wouldTakeAgainYes = Number(professor?.experience?.wouldTakeAgainYes) || 0;
+  return {
+    responseCount,
+    quality: responseCount ? qualityTotal / responseCount : null,
+    difficulty: Number.isFinite(Number(professor?.experience?.difficulty)) ? Number(professor.experience.difficulty) : null,
+    wouldTakeAgain: responseCount ? wouldTakeAgainYes / responseCount * 100 : null,
+    ratings
+  };
+}
+
+function preferredProfessorDisplayName(name) {
+  return name === 'Champagne, Matthew V' ? 'Doc Champagne' : formatInstructorName(name);
+}
+
+function resetDiscoveryState() {
+  discoveryState.active = false;
+  discoveryState.mode = null;
+  discoveryState.stage = DISCOVERY_STAGE.INTRO;
+  discoveryState.query = '';
+  discoveryState.results = [];
+  discoveryState.activeResultIndex = -1;
+  discoveryState.professorName = null;
+  discoveryState.courseCode = null;
+  discoveryState.perspective = null;
+  discoveryState.activeTab = 'experience';
+  discoveryState.selectedTerm = 'all';
+  discoveryState.returnContext = null;
+  discoveryState.transitionVersion += 1;
+}
+
+function guidedDiscoveryParams(overrides = {}) {
+  const source = { ...discoveryState, ...overrides };
+  const params = new URLSearchParams();
+  params.set('guide', '1');
+  if (source.mode) params.set('guideMode', source.mode);
+  if (source.stage && source.stage !== DISCOVERY_STAGE.INTRO) params.set('guideStage', source.stage);
+  if (source.query) params.set('guideQuery', source.query);
+  if (source.perspective) params.set('guidePerspective', source.perspective);
+  if (source.professorName) params.set('guideProfessor', source.professorName);
+  if (source.courseCode) params.set('guideCourse', source.courseCode);
+  if (source.selectedTerm && source.selectedTerm !== 'all') params.set('guideTerm', source.selectedTerm);
+  if (source.returnContext?.professorName) params.set('guideReturnProfessor', source.returnContext.professorName);
+  return params;
+}
+
+function guidedDiscoveryRoute(overrides = {}) {
+  const query = guidedDiscoveryParams(overrides).toString();
+  return `/demo${query ? `?${query}` : ''}`;
+}
+
+function buildGuidedCourseRoute({ code, instructor = 'all', term = 'all', tab = discoveryState.activeTab || 'experience', stage = discoveryState.stage || DISCOVERY_STAGE.PROFILE } = {}) {
+  const params = new URLSearchParams({
+    search: 'courses',
+    instructor,
+    term,
+    tab,
+    sort: state.reviewSort || 'newest',
+    ...Object.fromEntries(guidedDiscoveryParams({
+       stage,
+      perspective: 'course',
+      courseCode: code,
+      activeTab: tab,
+      selectedTerm: term
+    }))
+  });
+  return `/course/${encodeURIComponent(code)}?${params.toString()}`;
+}
+
+function buildGuidedProfessorRoute({ name, courseCode = '', term = 'all', tab = discoveryState.activeTab || 'experience' } = {}) {
+  const params = new URLSearchParams({
+    search: 'professors',
+    term,
+    tab,
+    ...Object.fromEntries(guidedDiscoveryParams({
+      stage: DISCOVERY_STAGE.PROFILE,
+      perspective: 'professor',
+      professorName: name,
+      courseCode,
+      activeTab: tab,
+      selectedTerm: term
+    }))
+  });
+  if (courseCode) params.set('course', courseCode);
+  return `/professor/${encodeURIComponent(name)}?${params.toString()}`;
+}
+
+function getProfessorDiscoveryModel(professor) {
+  const name = professor?.name || '';
+  const departments = professorDepartmentInfo(professor);
+  return {
+    sourceName: name,
+    displayName: preferredProfessorDisplayName(name),
+    departments: departments.displayed,
+    departmentSource: departments.source,
+    courseCount: professorCourses(name).length,
+    teachingRecordCount: professorOfferingRows(name).length,
+    semesterCount: professorTerms(name).length,
+    courses: professorCourses(name).map(course => ({
+      code: course.course_code,
+      title: courseTitle(course),
+      terms: professorTerms(name, course.course_code),
+      recordCount: professorOfferingRows(name, course.course_code).length
+    }))
+  };
+}
+
+function getDiscoveryResults(query = discoveryState.query) {
+  if (state.dataStatus !== 'ready') return [];
+  return searchResults(discoveryState.mode, query);
+}
+
+function discoveryResultMarkup(result, index) {
+  const { heading, detail } = resultText(result);
+  return `<li role="none"><button type="button" class="search-result discovery-result${index === discoveryState.activeResultIndex ? ' is-active' : ''}" role="option" aria-selected="${String(index === discoveryState.activeResultIndex)}" aria-posinset="${index + 1}" data-discovery-result-index="${index}"><strong>${escapeHtml(heading)}</strong><span>${escapeHtml(detail)}</span></button></li>`;
+}
+
+function renderDiscoverySearchSuggestions() {
+  const input = document.getElementById('discoverySearchInput');
+  const popup = document.getElementById('discoverySearchResults');
+  const status = document.getElementById('discoverySearchStatus');
+  if (!input || !popup || !status) return;
+  if (state.dataStatus === 'loading') {
+    status.textContent = 'Loading academic records…';
+    popup.hidden = true;
+    input.setAttribute('aria-expanded', 'false');
+    return;
+  }
+  status.textContent = state.dataStatus === 'error' ? 'Academic records are unavailable.' : '';
+  const query = discoveryState.query.trim();
+  if (!query) {
+    popup.hidden = true;
+    input.setAttribute('aria-expanded', 'false');
+    popup.innerHTML = '';
+    return;
+  }
+  const results = discoveryState.results;
+  popup.hidden = false;
+  input.setAttribute('aria-expanded', 'true');
+  if (!results.length) {
+    popup.innerHTML = '<div class="no-results" role="status">No matching records. Try another search.</div>';
+    input.removeAttribute('aria-controls');
+    return;
+  }
+  const listId = 'discoverySearchOptions';
+  input.setAttribute('aria-controls', listId);
+  popup.innerHTML = `<ul id="${listId}" class="search-options" role="listbox" aria-label="Guided search suggestions">${results.slice(0, 8).map(discoveryResultMarkup).join('')}</ul>`;
+  popup.querySelectorAll('[data-discovery-result-index]').forEach(button => {
+    button.addEventListener('click', () => selectDiscoveryResult(Number(button.dataset.discoveryResultIndex)));
+  });
+}
+
+function renderDiscoveryResults() {
+  const list = document.getElementById('discoveryResultsList');
+  if (!list) return;
+  if (!discoveryState.results.length) {
+    list.innerHTML = '<p class="discovery-empty" role="status">No matching records. Try another search.</p>';
+    return;
+  }
+  list.innerHTML = `<div class="discovery-result-options">${discoveryState.results.slice(0, 12).map((result, index) => {
+    const { heading, detail } = resultText(result);
+    return `<button type="button" class="discovery-record-card" data-discovery-result-index="${index}"><strong>${escapeHtml(heading)}</strong><span>${escapeHtml(detail)}</span></button>`;
+  }).join('')}</div>`;
+  list.querySelectorAll('[data-discovery-result-index]').forEach(button => {
+    button.addEventListener('click', () => selectDiscoveryResult(Number(button.dataset.discoveryResultIndex)));
+  });
+}
+
+function renderDiscoveryCourseSelection() {
+  const professor = state.professors.find(person => person.name === discoveryState.professorName);
+  const identity = document.getElementById('discoveryProfessorIdentity');
+  const list = document.getElementById('discoveryProfessorCourses');
+  if (!professor || !identity || !list) return;
+  const model = getProfessorDiscoveryModel(professor);
+  const department = model.departments.length ? model.departments.join(' · ') : 'Department unavailable';
+  identity.innerHTML = `<strong>${escapeHtml(model.displayName)}</strong><span>${escapeHtml(department)}</span><span>${escapeHtml(PRODUCT_CONFIG.institution)}</span>`;
+  list.innerHTML = model.courses.length
+    ? model.courses.map(course => `<button type="button" class="discovery-course-option" data-discovery-course="${escapeHtml(course.code)}"><strong>${escapeHtml(course.code)}</strong><span>${escapeHtml(course.title)}</span><small>${course.terms.length ? escapeHtml(course.terms.join(' · ')) : 'Terms unavailable'} · ${course.recordCount} recorded ${course.recordCount === 1 ? 'assignment' : 'assignments'}</small></button>`).join('')
+    : '<p class="discovery-empty">No recorded course history is available.</p>';
+}
+
+function renderDiscoveryProfileContext() {
+  const context = document.getElementById('discoveryProfileContext');
+  const contextLabel = document.getElementById('discoveryProfileEyebrow');
+  const heading = document.getElementById('discoveryProfileHeading');
+  const description = document.getElementById('discoveryProfileDescription');
+  const actions = document.getElementById('discoveryProfileActions');
+  if (!context || !contextLabel || !heading || !description || !actions) return;
+  const course = state.currentCourse || state.courses.find(item => item.course_code === discoveryState.courseCode);
+  const professor = state.currentProfessor || state.professors.find(person => person.name === discoveryState.professorName);
+  if (discoveryState.stage === DISCOVERY_STAGE.INSTRUCTORS) {
+    contextLabel.textContent = 'Course-wide perspective';
+    heading.textContent = "Let's look at the bigger picture.";
+    description.textContent = course ? `Explore the recorded instructors for ${course.course_code} without losing your place.` : '';
+  } else if (discoveryState.perspective === 'professor' && professor) {
+    const displayName = preferredProfessorDisplayName(professor.name);
+    contextLabel.textContent = 'Professor selected';
+    heading.textContent = discoveryState.courseCode ? `Get to know your class with ${displayName}.` : `Found your professor.`;
+    const selectedCourse = course || professorCourses(professor.name).find(item => item.course_code === discoveryState.courseCode);
+    description.textContent = selectedCourse
+      ? `${selectedCourse.course_code} · ${courseMetadata(selectedCourse)?.officialTitle || courseTitle(selectedCourse)} · ${professorDepartmentInfo(professor).displayed.join(' · ') || 'Department unavailable'}`
+      : 'Choose a recorded course to see the professor-specific context.';
+  } else if (discoveryState.perspective === 'course' && course) {
+    contextLabel.textContent = 'Course selected';
+    heading.textContent = 'Get to know your class.';
+    description.textContent = `${course.course_code} · ${courseTitle(course)}`;
+  } else {
+    context.hidden = true;
+    return;
+  }
+  actions.innerHTML = '';
+  if (discoveryState.perspective === 'professor' && discoveryState.courseCode) {
+    actions.innerHTML = '<button type="button" class="discovery-context-action" data-discovery-other-instructors>Curious who else teaches this class?</button>';
+  } else if (discoveryState.stage === DISCOVERY_STAGE.INSTRUCTORS && discoveryState.returnContext?.professorName) {
+    actions.innerHTML = `<button type="button" class="discovery-context-action" data-discovery-return-professor>Return to ${escapeHtml(preferredProfessorDisplayName(discoveryState.returnContext.professorName))}</button>`;
+  } else if (discoveryState.perspective === 'course') {
+    actions.innerHTML = '<p class="discovery-context-hint">Choose an instructor below to continue.</p>';
+  }
+  context.hidden = false;
+}
+
+function renderGuidedDiscovery() {
+  if (!guidedDiscovery) return;
+  guidedDiscovery.hidden = !discoveryState.active;
+  if (!discoveryState.active) return;
+  const intro = document.getElementById('discoveryIntro');
+  const search = document.getElementById('discoverySearch');
+  const results = document.getElementById('discoveryResults');
+  const selection = document.getElementById('discoveryCourseSelection');
+  const profile = document.getElementById('discoveryProfileContext');
+  const showSearch = discoveryState.stage !== DISCOVERY_STAGE.INTRO;
+  const showResults = [DISCOVERY_STAGE.RESULTS, DISCOVERY_STAGE.COURSE_SELECTION, DISCOVERY_STAGE.PROFILE, DISCOVERY_STAGE.INSTRUCTORS].includes(discoveryState.stage) && discoveryState.results.length > 0;
+  if (intro) intro.hidden = discoveryState.stage !== DISCOVERY_STAGE.INTRO;
+  if (search) search.hidden = !showSearch;
+  if (results) results.hidden = !showResults;
+  if (selection) selection.hidden = discoveryState.stage !== DISCOVERY_STAGE.COURSE_SELECTION;
+  if (profile) profile.hidden = ![DISCOVERY_STAGE.PROFILE, DISCOVERY_STAGE.INSTRUCTORS].includes(discoveryState.stage);
+  const copy = DISCOVERY_COPY[discoveryState.mode || 'courses'];
+  const modeLabel = document.getElementById('discoverySearchMode');
+  const heading = document.getElementById('discoverySearchHeading');
+  const input = document.getElementById('discoverySearchInput');
+  if (modeLabel) modeLabel.textContent = copy.label;
+  if (heading) heading.textContent = copy.headline;
+  if (input) {
+    input.placeholder = copy.placeholder;
+    input.setAttribute('aria-label', copy.placeholder);
+    input.value = discoveryState.query;
+  }
+  document.querySelectorAll('#discoverySearchForm [data-discovery-mode]').forEach(button => {
+    button.setAttribute('aria-pressed', String(button.dataset.discoveryMode === discoveryState.mode));
+  });
+  renderDiscoverySearchSuggestions();
+  renderDiscoveryResults();
+  renderDiscoveryCourseSelection();
+  renderDiscoveryProfileContext();
+}
+
+function revealDiscoverySection(id, { focusSelector = null, scroll = true } = {}) {
+  const section = document.getElementById(id);
+  if (!section) return;
+  const version = ++discoveryRevealVersion;
+  discoveryRevealAnimation?.cancel();
+  section.hidden = false;
+  MotionSystem.nextFrame(() => {
+    if (version !== discoveryRevealVersion) return;
+    const reduced = MotionSystem.reduced();
+    if (!reduced) discoveryRevealAnimation = MotionSystem.animate(section, [
+      { opacity: 0.5, transform: 'translateY(14px)' },
+      { opacity: 1, transform: 'translateY(0)' }
+    ], 'smoothSettle', { duration: 320, fill: 'none' });
+    if (scroll) section.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+    if (focusSelector) {
+      const target = section.querySelector(focusSelector);
+      if (target) {
+        if (!target.matches('input, button, a[href], select, textarea')) target.setAttribute('tabindex', '-1');
+        target.focus({ preventScroll: true });
+      }
+    }
+  });
+}
+
+function chooseDiscoveryDirection(mode) {
+  if (!['courses', 'professors'].includes(mode)) return;
+  discoveryState.active = true;
+  discoveryState.dataMode = DATA_SCOPE.ACTUAL;
+  discoveryState.mode = mode;
+  discoveryState.stage = DISCOVERY_STAGE.SEARCH;
+  discoveryState.query = '';
+  discoveryState.results = [];
+  discoveryState.activeResultIndex = -1;
+  discoveryState.professorName = null;
+  discoveryState.courseCode = null;
+  discoveryState.perspective = null;
+  discoveryState.selectedTerm = 'all';
+  discoveryState.returnContext = null;
+  discoveryState.transitionVersion += 1;
+  renderGuidedDiscovery();
+  navigateToHash(guidedDiscoveryRoute(), false);
+  revealDiscoverySection('discoverySearch', { focusSelector: '#discoverySearchInput' });
+}
+
+function setDiscoverySearchMode(mode) {
+  if (!['courses', 'professors'].includes(mode)) return;
+  if (!discoveryState.active || discoveryState.stage === DISCOVERY_STAGE.INTRO) {
+    chooseDiscoveryDirection(mode);
+    return;
+  }
+  discoveryState.mode = mode;
+  discoveryState.query = '';
+  discoveryState.results = [];
+  discoveryState.activeResultIndex = -1;
+  renderGuidedDiscovery();
+}
+
+function submitDiscoverySearch(query) {
+  const value = String(query || '').trim();
+  const status = document.getElementById('discoverySearchStatus');
+  if (!value) {
+    if (status) status.textContent = 'Enter a search or choose a suggestion.';
+    return;
+  }
+  if (state.dataStatus !== 'ready') {
+    if (status) status.textContent = state.dataStatus === 'loading' ? 'Academic records are still loading.' : 'Academic records are unavailable.';
+    return;
+  }
+  if (!['courses', 'professors'].includes(discoveryState.mode)) {
+    const selectedMode = document.querySelector('#discoverySearchForm [data-discovery-mode][aria-pressed="true"]')?.dataset.discoveryMode;
+    discoveryState.mode = ['courses', 'professors'].includes(selectedMode) ? selectedMode : 'courses';
+  }
+  discoveryState.query = value;
+  discoveryState.results = getDiscoveryResults(value);
+  discoveryState.activeResultIndex = -1;
+  discoveryState.professorName = null;
+  discoveryState.courseCode = null;
+  discoveryState.perspective = null;
+  if (!discoveryState.results.length) {
+    discoveryState.stage = DISCOVERY_STAGE.SEARCH;
+    renderGuidedDiscovery();
+    return;
+  }
+  discoveryState.stage = DISCOVERY_STAGE.RESULTS;
+  renderGuidedDiscovery();
+  navigateToHash(guidedDiscoveryRoute(), false);
+  revealDiscoverySection('discoveryResults', { focusSelector: '#discoveryResultsHeading' });
+}
+
+function selectDiscoveryResult(index) {
+  const result = discoveryState.results[Number(index)];
+  if (!result) return;
+  discoveryState.activeResultIndex = Number(index);
+  if (result.type === 'course') {
+    discoveryState.courseCode = result.course.course_code;
+    discoveryState.perspective = 'course';
+    discoveryState.activeTab = 'experience';
+    openGuidedCourseProfile(result.course.course_code);
+    return;
+  }
+  discoveryState.professorName = result.professor.name;
+  discoveryState.courseCode = null;
+  discoveryState.perspective = 'professor';
+  discoveryState.stage = DISCOVERY_STAGE.COURSE_SELECTION;
+  renderGuidedDiscovery();
+  navigateToHash(guidedDiscoveryRoute(), false);
+  revealDiscoverySection('discoveryCourseSelection', { focusSelector: '#discoveryCourseSelectionHeading' });
+}
+
+function openGuidedCourseProfile(code) {
+  const course = state.courses.find(item => item.course_code === code);
+  if (!course) return false;
+  discoveryState.active = true;
+  discoveryState.stage = DISCOVERY_STAGE.PROFILE;
+  discoveryState.perspective = 'course';
+  discoveryState.courseCode = code;
+  discoveryState.activeTab = discoveryState.activeTab === 'gpa' ? 'gpa' : 'experience';
+  state.currentCourse = course;
+  state.currentProfessor = null;
+  state.demoProfessorId = null;
+  state.selectedInstructor = 'all';
+  state.selectedTerm = 'all';
+  state.activeTab = discoveryState.activeTab;
+  state.gpaRange = 'all';
+  state.instructorTableView = state.activeTab === 'gpa' ? 'breakdown' : 'overview';
+  navigateToHash(buildGuidedCourseRoute({ code, tab: state.activeTab }), false);
+  return true;
+}
+
+function openGuidedProfessorProfile({ name, courseCode = '', term = 'all', tab = 'experience' } = {}) {
+  const professor = state.professors.find(person => person.name === name);
+  if (!professor) return false;
+  const validCourses = professorCourses(name).map(course => course.course_code);
+  if (courseCode && !validCourses.includes(courseCode)) return false;
+  discoveryState.active = true;
+  discoveryState.stage = DISCOVERY_STAGE.PROFILE;
+  discoveryState.perspective = 'professor';
+  discoveryState.professorName = name;
+  discoveryState.courseCode = courseCode || null;
+  discoveryState.activeTab = tab === 'gpa' ? 'gpa' : 'experience';
+  discoveryState.selectedTerm = professorTerms(name, courseCode).includes(term) ? term : 'all';
+  state.currentProfessor = professor;
+  state.currentCourse = null;
+  state.demoProfessorId = null;
+  state.professorSelectedCourse = courseCode;
+  state.professorActiveTab = discoveryState.activeTab;
+  state.selectedTerm = discoveryState.selectedTerm;
+  navigateToHash(buildGuidedProfessorRoute({ name, courseCode, term: discoveryState.selectedTerm, tab: discoveryState.activeTab }), false);
+  return true;
+}
+
+function selectDiscoveryProfessorCourse(courseCode) {
+  return openGuidedProfessorProfile({
+    name: discoveryState.professorName,
+    courseCode,
+    term: discoveryState.selectedTerm,
+    tab: discoveryState.activeTab
+  });
+}
+
+function exploreOtherInstructors() {
+  const code = discoveryState.courseCode;
+  if (!code || !discoveryState.professorName) return;
+  discoveryState.returnContext = {
+    professorName: discoveryState.professorName,
+    courseCode: code,
+    term: state.selectedTerm,
+    tab: discoveryState.activeTab
+  };
+  discoveryState.stage = DISCOVERY_STAGE.INSTRUCTORS;
+  discoveryState.perspective = 'course';
+  discoveryState.activeTab = state.activeTab === 'gpa' ? 'gpa' : 'experience';
+  state.currentCourse = state.courses.find(course => course.course_code === code) || null;
+  state.currentProfessor = null;
+  state.selectedInstructor = 'all';
+  state.selectedTerm = discoveryState.returnContext.term || 'all';
+  state.activeTab = discoveryState.activeTab;
+  navigateToHash(buildGuidedCourseRoute({ code, instructor: 'all', term: state.selectedTerm, tab: state.activeTab }), false);
+}
+
+function returnToGuidedProfessor() {
+  const context = discoveryState.returnContext;
+  if (!context?.professorName) return;
+  openGuidedProfessorProfile({
+    name: context.professorName,
+    courseCode: context.courseCode,
+    term: context.term,
+    tab: context.tab
+  });
+}
+
+function restoreGuidedDiscoveryFromRoute(params, defaults = {}) {
+  if (params.get('guide') !== '1') {
+    resetDiscoveryState();
+    return;
+  }
+  discoveryState.active = true;
+  discoveryState.dataMode = DATA_SCOPE.ACTUAL;
+  discoveryState.mode = ['courses', 'professors'].includes(params.get('guideMode')) ? params.get('guideMode') : (defaults.mode || null);
+  const requestedStage = params.get('guideStage');
+  discoveryState.stage = Object.values(DISCOVERY_STAGE).includes(requestedStage) ? requestedStage : (defaults.stage || (discoveryState.mode ? DISCOVERY_STAGE.SEARCH : DISCOVERY_STAGE.INTRO));
+  discoveryState.query = params.get('guideQuery') || '';
+  discoveryState.perspective = params.get('guidePerspective') || defaults.perspective || null;
+  discoveryState.professorName = params.get('guideProfessor') || defaults.professorName || null;
+  discoveryState.courseCode = params.get('guideCourse') || defaults.courseCode || null;
+  discoveryState.activeTab = defaults.tab || params.get('tab') || 'experience';
+  discoveryState.selectedTerm = params.get('guideTerm') || defaults.term || 'all';
+  const returnProfessor = params.get('guideReturnProfessor');
+  discoveryState.returnContext = returnProfessor ? {
+    professorName: returnProfessor,
+    courseCode: discoveryState.courseCode,
+    term: discoveryState.selectedTerm,
+    tab: discoveryState.activeTab
+  } : null;
+  discoveryState.results = discoveryState.query && state.dataStatus === 'ready' ? getDiscoveryResults(discoveryState.query) : [];
+  discoveryState.activeResultIndex = -1;
 }
 
 function renderSampleExperienceVisuals() {
@@ -1653,6 +2313,9 @@ function renderDemoInstructorTable() {
 }
 
 function restoreActualProfessorSurface() {
+  mountDemoSearchSurface(false);
+  const demoProfessorSearchMount = document.getElementById('demoProfessorSearchMount');
+  if (demoProfessorSearchMount) demoProfessorSearchMount.hidden = true;
   const demoPickerHost = document.getElementById('demoProfessorCoursePickerHost');
   if (demoPickerHost) {
     demoPickerHost.hidden = true;
@@ -1677,6 +2340,7 @@ function restoreActualProfessorSurface() {
 function renderDemoProfessorPage(focusHeading = false) {
   const professor = demoProfessorForId(state.demoProfessorId);
   if (!professor) return invalidRoute();
+  mountDemoSearchSurface(true);
   const course = demoCourseRecord();
   const outcomes = GRADE_ORDER.reduce((total, grade) => total + professor.grades[grade], 0);
   const passing = professor.grades.A + professor.grades.B + professor.grades.C + professor.grades.D;
@@ -1705,10 +2369,10 @@ function renderDemoProfessorPage(focusHeading = false) {
   document.getElementById('professorNavigatorButton').hidden = true;
   document.getElementById('professorPinButton').hidden = true;
   document.getElementById('professorDataDetails').hidden = true;
-  if (pickerHost) pickerHost.innerHTML = `<section class="professor-course-picker" aria-labelledby="demo-professor-course-picker-title"><div class="professor-course-picker-head"><h2 id="demo-professor-course-picker-title" class="section-heading">Courses Taught</h2><span class="professor-course-count">1 fictional course</span></div><div class="professor-course-list" role="group" aria-label="Courses Taught"><a class="professor-course-chip" href="#demo/sample"><strong>${escapeHtml(course.course_code)}</strong><span>${escapeHtml(courseMetadata(course)?.officialTitle || courseTitle(course))}</span></a></div></section>`;
+  if (pickerHost) pickerHost.innerHTML = `<section class="professor-course-picker" aria-labelledby="demo-professor-course-picker-title"><div class="professor-course-picker-head"><h2 id="demo-professor-course-picker-title" class="section-heading">Courses Taught</h2><span class="professor-course-count">1 fictional course</span></div><div class="professor-course-list" role="group" aria-label="Courses Taught"><a class="professor-course-chip" href="/demo/sample"><strong>${escapeHtml(course.course_code)}</strong><span>${escapeHtml(courseMetadata(course)?.officialTitle || courseTitle(course))}</span></a></div></section>`;
   document.getElementById('professor-dashboard-title').textContent = 'Course-Specific Evidence';
   gpaPanel.innerHTML = `<div class="gpa-grid">${renderGpaSummary({ course, distribution, gpa: totals.gpa, graded: totals.graded, rows: [], instructorCount: 1, termCount: professor.terms.length, scope: 'professor' })}${renderDistributionCard({ title: 'Grade Distribution', distribution, outcomes: totals.outcomes, notes: ['Fictional demonstration outcomes only.'] })}</div><p class="gpa-note">Fictional instructor records are isolated from actual academic profiles.</p>`;
-  experiencePanel.innerHTML = `<div class="experience-summary">${renderExperienceSummary(sampleExperienceSummary())}</div><p class="gpa-note">Fictional demonstration experience only.</p>`;
+  experiencePanel.innerHTML = `<div class="experience-summary">${renderExperienceSummary(demoProfessorExperienceSummary(professor))}</div><p class="gpa-note">Fictional demonstration experience for ${escapeHtml(professor.name)} only.</p>`;
   document.querySelectorAll('.professor-tabs [role="tab"]').forEach(tab => {
     const active = tab === (state.professorActiveTab === 'gpa' ? gpaTab : experienceTab);
     tab.setAttribute('aria-selected', String(active));
@@ -1876,6 +2540,28 @@ const courseTitle = course => {
   return titles.length === 1 ? titles[0] : titles.length ? 'Multiple source-listed titles' : course.course_code;
 };
 const distinct = values => [...new Set(values)];
+
+function mergeCatalogCourses(historicalCourses, catalogRecords) {
+  const merged = Array.isArray(historicalCourses) ? [...historicalCourses] : [];
+  const historicalKeys = new Set(merged.map(course => normalizedCourseCode(course?.course_code)));
+  (Array.isArray(catalogRecords) ? catalogRecords : []).forEach(record => {
+    const code = String(record?.courseCode || record?.course_code || '').trim();
+    const key = normalizedCourseCode(code);
+    if (!key || historicalKeys.has(key)) return;
+    const title = firstNonEmptyValue([record?.officialTitle, record?.title, record?.sourceTitle]);
+    merged.push({
+      course_code: code,
+      titles: title ? [title] : [],
+      departments: [],
+      terms: [],
+      instructor_names: [],
+      source_record_count: 0,
+      catalog_only: true
+    });
+    historicalKeys.add(key);
+  });
+  return merged.sort((left, right) => String(left.course_code).localeCompare(String(right.course_code)));
+}
 
 loadNavigatorState();
 loadRecentViewState();
@@ -2051,11 +2737,13 @@ function resultText(result) {
   if (result.type === 'course') {
     const titles = courseTitles(result.course);
     const departments = courseMetadata(result.course)?.departments || [];
+    const requirement = getPrerequisiteIndicator(courseMetadata(result.course));
+    const requirementText = requirement ? ` · ${requirement.label}` : '';
     return {
       heading: result.course.course_code,
       detail: titles.length > 1
-        ? `${titles.length} source-listed title variants${departments.length ? ` · ${departments.join(', ')}` : ''}`
-        : [courseTitle(result.course), departments.join(', ')].filter(Boolean).join(' · ')
+        ? `${titles.length} source-listed title variants${departments.length ? ` · ${departments.join(', ')}` : ''}${requirementText}`
+        : [courseTitle(result.course), departments.join(', ')].filter(Boolean).join(' · ') + requirementText
     };
   }
   const aliases = aliasesFor(result.professor.name);
@@ -2644,11 +3332,12 @@ function courseCreditHours(course) {
     course.credits,
     ...courseRows(course.course_code).flatMap(row => [row.credit_hours, row.credits])
   ];
-  const verified = values.find(value =>
-    (typeof value === 'number' && Number.isFinite(value) && value > 0) ||
-    (typeof value === 'string' && /^\d+(?:\.\d+)?$/.test(value.trim()))
-  );
-  return verified == null ? null : String(verified).trim();
+  const verified = values.find(value => {
+    if (typeof value === 'number') return Number.isFinite(value) && value >= 0;
+    if (typeof value !== 'string' || !value.trim()) return false;
+    return /^(?:\d+(?:\.\d+)?)(?:\s*(?:-|–|—|or)\s*\d+(?:\.\d+)?)?$/i.test(value.trim());
+  });
+  return verified === undefined || verified === null ? null : String(verified).trim();
 }
 
 function courseCatalogUrl(course) {
@@ -2707,6 +3396,49 @@ function courseMinimumGpa(course) {
   ]) || null;
 }
 
+function courseRequirementsMetadata(course) {
+  const catalog = catalogRecordFor(course?.course_code);
+  return {
+    status: catalog?.requirementsStatus || null,
+    complete: catalog?.catalogEntryComplete === true,
+    text: firstNonEmptyValue([catalog?.requirementsText, catalog?.prerequisites, catalog?.corequisites]),
+    restrictions: Array.isArray(catalog?.enrollmentRestrictions) ? catalog.enrollmentRestrictions.filter(Boolean) : []
+  };
+}
+
+function getPrerequisiteIndicator(metadata) {
+  if (!metadata?.catalogEntryComplete) return null;
+  const values = {
+    'none-listed': { label: 'No Prerequisites', color: '#39754C', icon: 'check-circle' },
+    'prerequisites-required': { label: 'Prerequisites Required', color: '#A65D18', icon: 'info' },
+    'corequisites-required': { label: 'Corequisites Required', color: '#A65D18', icon: 'info' },
+    'enrollment-restricted': { label: 'Enrollment Requirements', color: '#A65D18', icon: 'info' }
+  };
+  return values[metadata.requirementsStatus] || null;
+}
+
+function prerequisiteIndicatorIcon(kind) {
+  if (kind === 'check-circle') {
+    return '<svg class="course-requirement-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="m8.5 12 2.2 2.2 4.8-5"/></svg>';
+  }
+  return '<svg class="course-requirement-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 10.5v5.2M12 7.8v.2"/></svg>';
+}
+
+function renderCourseRequirementIndicator(course, idPrefix = 'course') {
+  const metadata = courseMetadata(course);
+  const indicator = getPrerequisiteIndicator(metadata);
+  if (!indicator) return '';
+  const requirements = courseRequirementsMetadata(course);
+  const popoverId = `${idPrefix}-requirements-${normalizedCourseCode(course.course_code).toLowerCase()}`;
+  const explanation = indicator.icon === 'check-circle'
+    ? 'No prerequisites are listed in the applicable UNG catalog.'
+    : requirements.text || requirements.restrictions.join(' ') || 'See the catalog entry for applicable enrollment requirements.';
+  return `<span class="course-requirement-wrap">
+    <button type="button" class="course-requirement-indicator" style="--requirement-color:${indicator.color}" aria-expanded="false" aria-controls="${popoverId}">${prerequisiteIndicatorIcon(indicator.icon)}<span>${indicator.label}</span></button>
+    <span class="course-requirement-popover" id="${popoverId}" role="status" hidden>${escapeHtml(explanation)}</span>
+  </span>`;
+}
+
 function courseMetadata(course = null) {
   if (!course?.course_code) return null;
   const catalog = catalogRecordFor(course.course_code);
@@ -2751,6 +3483,10 @@ function courseMetadata(course = null) {
     prerequisites: coursePrerequisites(course),
     corequisites: courseCorequisites(course),
     minimumGpa: courseMinimumGpa(course),
+    requirementsStatus: catalog?.requirementsStatus || null,
+    catalogEntryComplete: catalog?.catalogEntryComplete === true,
+    requirementsText: catalog?.requirementsText || null,
+    enrollmentRestrictions: Array.isArray(catalog?.enrollmentRestrictions) ? catalog.enrollmentRestrictions : [],
     catalogUrl: courseCatalogUrl(course),
     catalogYear: catalogYear || catalog?.catalogYear || null,
     catalogEdition: catalog?.catalogEdition || null,
@@ -2802,6 +3538,7 @@ function renderCourseInfoPopover(course, popoverId = 'courseInfoPopover') {
       <div class="course-info-details">
         ${detail('Prerequisites', metadata?.prerequisites)}
         ${detail('Corequisites', metadata?.corequisites)}
+        ${detail('Requirements', metadata?.requirementsText)}
         ${detail('Minimum GPA', metadata?.minimumGpa)}
         ${detail('Credit Hours', creditHours)}
         ${detail('Catalog Edition', metadata?.catalogEdition || metadata?.catalogYear)}
@@ -2822,11 +3559,11 @@ function renderCourseIdentity(course = state.currentCourse) {
   const description = metadata?.description || 'Course description unavailable.';
   const catalogUrl = metadata?.catalogUrl || CATALOG_INDEX_URL;
   const catalogLabel = metadata?.catalogUrl ? 'Course Catalog' : 'Browse UNG Catalog';
-  const creditHours = metadata?.creditHours || 'unavailable';
+  const creditHours = metadata?.creditHours ?? 'N/A';
   return `<div class="profile-heading-row course-profile-heading-row">
     <div class="course-identity">
       ${renderCourseInfoPopover(course)}
-      <p class="course-code">${escapeHtml(course.course_code)}</p>
+      <p class="course-code">${escapeHtml(course.course_code)}${renderCourseRequirementIndicator(course)}</p>
       <h1 class="course-title">${escapeHtml(title)}</h1>
       <p class="course-department">${escapeHtml(departments.join(', ') || 'Not listed in source records')}</p>
       <p class="course-description-preview">${escapeHtml(description)}</p>
@@ -2852,9 +3589,9 @@ function renderDemoCourseIdentity() {
   const description = metadata?.description || 'Course description unavailable.';
   const catalogUrl = metadata?.catalogUrl || CATALOG_INDEX_URL;
   const catalogLabel = metadata?.catalogUrl ? 'Course Catalog' : 'Browse UNG Catalog';
-  const creditHours = metadata?.creditHours || 'unavailable';
+  const creditHours = metadata?.creditHours ?? 'N/A';
   return `${renderCourseInfoPopover(course, 'demoCourseInfoPopover')}
-    <p class="course-code">${escapeHtml(DEMO_COURSE_CODE)}</p>
+    <p class="course-code">${escapeHtml(DEMO_COURSE_CODE)}${renderCourseRequirementIndicator(course, 'demo-course')}</p>
     <h2 class="course-title">${escapeHtml(title)}</h2>
     <p class="course-department">${escapeHtml(department)}</p>
     <p class="course-description-preview">${escapeHtml(description)}</p>
@@ -2926,7 +3663,8 @@ function renderSparkBars(counts = null, total = null, { ariaLabel = 'Grade distr
     Number.isFinite(Number(counts[grade])) && Number(counts[grade]) >= 0
   );
   if (!valid) {
-    return `<span class="spark-bars-unavailable" role="img" aria-label="${escapeHtml(ariaLabel)} unavailable">Distribution unavailable</span>`;
+    const emptyBars = GRADE_ORDER.map(grade => `<span class="spark-bar grade-${grade.toLowerCase()}" aria-hidden="true"></span>`).join('');
+    return `<span class="spark-bars spark-bars-empty" role="img" aria-label="${escapeHtml(ariaLabel)} unavailable">${emptyBars}</span>`;
   }
   const summary = GRADE_ORDER.map(grade => `${grade} ${(Number(counts[grade]) / total * 100).toFixed(1)}%`).join(', ');
   const bars = GRADE_ORDER.map(grade => {
@@ -2934,6 +3672,12 @@ function renderSparkBars(counts = null, total = null, { ariaLabel = 'Grade distr
     return `<span class="spark-bar grade-${grade.toLowerCase()}" title="${grade}: ${percentage.toFixed(1)}%" style="height:${Math.max(0, Math.min(100, percentage))}%;background:${GRADE_COLORS[grade]}"></span>`;
   }).join('');
   return `<span class="spark-bars" role="img" aria-label="${escapeHtml(ariaLabel)}: ${escapeHtml(summary)}">${bars}</span>`;
+}
+
+function formatAcademicMetric(value, decimals = 1) {
+  return typeof value === 'number' && Number.isFinite(value)
+    ? value.toFixed(decimals)
+    : 'N/A';
 }
 
 function renderProfilePrimaryMetric({ value = null, scale = '', label = '', coverage = 'N/A', ariaLabel = '' } = {}) {
@@ -2979,9 +3723,9 @@ function renderGpaSummary({ course, distribution = null, gpa = null, graded = nu
     ${renderSparkBars(distribution?.counts, outcomeTotal, { ariaLabel: `${isProfessorScope ? 'Professor' : 'Course'} grade distribution preview` })}
     ${scopeNote}
     <div class="compact-stats" aria-label="${isProfessorScope ? 'Professor coverage summary' : 'Course coverage summary'}">
-      <div><strong>${sectionCount == null ? 'Unavailable' : sectionCount}</strong><span>${isProfessorScope ? 'Verified Sections' : 'Confirmed Sections'}</span></div>
-      <div><strong>${summaryInstructorCount == null ? 'Unavailable' : summaryInstructorCount}</strong><span>${isProfessorScope ? 'Named Instructor' : 'Listed Instructors'}</span></div>
-      <div><strong>${summaryTermCount == null ? 'Unavailable' : summaryTermCount}</strong><span>Academic Terms</span></div>
+      <div><strong>${sectionCount == null ? 'N/A' : sectionCount}</strong><span>${isProfessorScope ? 'Verified Sections' : 'Confirmed Sections'}</span></div>
+      <div><strong>${summaryInstructorCount == null ? 'N/A' : summaryInstructorCount}</strong><span>${isProfessorScope ? 'Named Instructor' : 'Listed Instructors'}</span></div>
+      <div><strong>${summaryTermCount == null ? 'N/A' : summaryTermCount}</strong><span>Academic Terms</span></div>
     </div>
     ${isProfessorScope ? '<div class="professor-course-picker-mount" id="professorCoursePickerMount"></div>' : ''}
     <p class="gpa-note">Historical listings are source records, not confirmed sections or enrollment.</p>
@@ -3030,20 +3774,31 @@ function routeParams() {
 }
 
 function courseRoute(code, instructor = state.selectedInstructor, term = state.selectedTerm, tab = state.activeTab) {
+  if (discoveryState.active) {
+    return buildGuidedCourseRoute({ code, instructor, term, tab });
+  }
   const params = routeParams();
   params.set('instructor', instructor);
   params.set('term', term);
   params.set('tab', tab);
   params.set('sort', state.reviewSort);
-  return `#course/${encodeURIComponent(code)}?${params.toString()}`;
+  return `/course/${encodeURIComponent(code)}?${params.toString()}`;
 }
 
 function professorRoute(name) {
+  if (discoveryState.active) {
+    return buildGuidedProfessorRoute({
+      name,
+      courseCode: state.professorSelectedCourse || discoveryState.courseCode || '',
+      term: state.selectedTerm,
+      tab: state.professorActiveTab
+    });
+  }
   const params = routeParams();
   if (state.professorSelectedCourse) params.set('course', state.professorSelectedCourse);
   params.set('term', state.selectedTerm);
   params.set('tab', state.professorActiveTab);
-  return `#professor/${encodeURIComponent(name)}?${params.toString()}`;
+  return `/professor/${encodeURIComponent(name)}?${params.toString()}`;
 }
 
 function instructorProfileRoute(name) {
@@ -3052,26 +3807,58 @@ function instructorProfileRoute(name) {
   params.set('course', state.currentCourse.course_code);
   params.set('term', state.selectedTerm);
   params.set('tab', state.activeTab === 'gpa' ? 'gpa' : 'experience');
-  return `#professor/${encodeURIComponent(name)}?${params.toString()}`;
+  if (discoveryState.active) {
+    params.set('guide', '1');
+    params.set('guideMode', 'professors');
+    params.set('guideStage', DISCOVERY_STAGE.PROFILE);
+    params.set('guideCourse', state.currentCourse.course_code);
+    params.set('guideProfessor', name);
+  }
+  return `/professor/${encodeURIComponent(name)}?${params.toString()}`;
 }
 
 function resultsRoute(mode, query) {
   const params = new URLSearchParams({ q: query });
-  return `#results/${mode}?${params.toString()}`;
+  return `/results/${mode}?${params.toString()}`;
 }
 
-function navigateToHash(hash, replace = false) {
-  if (replace) {
-    history.replaceState(null, '', `${location.pathname}${location.search}${hash}`);
+function cleanRoute(route) {
+  const value = String(route || '').trim();
+  if (!value || value === '#home' || value === '/') return '/';
+  if (value.startsWith('#')) return `/${value.slice(1)}`;
+  return value.startsWith('/') ? value : `/${value}`;
+}
+
+function serializeRoute(path, params = new URLSearchParams()) {
+  const normalizedPath = path === 'home' || !path ? '/' : `/${String(path).replace(/^\/+|\/+$/g, '')}`;
+  const query = params.toString();
+  return `${normalizedPath}${query ? `?${query}` : ''}`;
+}
+
+function normalizeInternalLinks(root = document) {
+  root.querySelectorAll?.('a[href^="#"]').forEach(link => {
+    link.setAttribute('href', cleanRoute(link.getAttribute('href')));
+  });
+}
+
+function currentRouteUrl() {
+  return `${location.pathname}${location.search}`;
+}
+
+function navigateToHash(route, replace = false) {
+  const target = cleanRoute(route);
+  if (currentRouteUrl() === target && !location.hash) {
     resolveRoute();
-  } else if (location.hash === hash) {
-    resolveRoute();
-  } else {
-    location.hash = hash;
+    return;
   }
+  const update = replace ? history.replaceState : history.pushState;
+  update.call(history, null, '', target);
+  resolveRoute();
 }
 
-function setPage(page, headingSelector) {
+function setPage(page, headingSelector, options = {}) {
+  const { preserveScroll = false, guided = false } = options;
+  normalizeInternalLinks();
   closeSuggestions();
   closeCourseInfoPopover({ restoreFocus: false });
   if (page !== 'about') {
@@ -3097,6 +3884,7 @@ function setPage(page, headingSelector) {
   document.body.classList.toggle('home-view', page === 'home');
   document.body.classList.toggle('about-view', page === 'about');
   document.body.classList.toggle('journal-view', page === 'journal');
+  document.body.classList.toggle('guided-view', guided || discoveryState.active);
   if (homeShowcase) {
     state.showcase.visible = page === 'home';
     refreshShowcasePlayback();
@@ -3114,7 +3902,8 @@ function setPage(page, headingSelector) {
   } else {
     document.title = PRODUCT_CONFIG.productName;
   }
-  window.scrollTo(0, 0);
+  renderGuidedDiscovery();
+  if (!preserveScroll) window.scrollTo(0, 0);
   if (headingSelector) {
     requestAnimationFrame(() => {
       const heading = document.querySelector(headingSelector);
@@ -3127,7 +3916,7 @@ function setPage(page, headingSelector) {
 }
 
 function currentCourseRouteState() {
-  const params = new URLSearchParams(location.hash.split('?')[1] || '');
+  const { params } = parseHash();
   const instructors = courseInstructors(state.currentCourse.course_code);
   const allowedInstructors = [...instructors.named, ...(instructors.hasUnlisted ? [UNLISTED_INSTRUCTOR] : [])];
   const terms = sortTermRows(courseRows(state.currentCourse.course_code)).map(entry => entry.term);
@@ -3161,7 +3950,7 @@ function currentCourseRouteState() {
 
 function openCourse(code, instructor = 'all', shouldNavigate = true) {
   closeSuggestions();
-  const course = state.courses.find(item => item.course_code === code);
+  const course = state.courses.find(item => normalizedCourseCode(item.course_code) === normalizedCourseCode(code));
   if (!course) return false;
   state.currentCourse = course;
   state.currentProfessor = null;
@@ -3235,7 +4024,12 @@ function openResults(mode, query) {
 }
 
 function renderResultsPage(focusHeading = false) {
-  const allResults = searchResults(state.resultsMode, state.resultsQuery);
+  const prerequisiteFilter = document.getElementById('resultsPrerequisiteFilter');
+  if (prerequisiteFilter) prerequisiteFilter.value = state.prerequisiteFilter;
+  const allResults = searchResults(state.resultsMode, state.resultsQuery).filter(result => {
+    if (state.resultsMode !== 'courses' || state.prerequisiteFilter === 'all') return true;
+    return courseMetadata(result.course)?.requirementsStatus === state.prerequisiteFilter;
+  });
   document.getElementById('resultsType').textContent = state.resultsMode === 'courses' ? 'Course search' : 'Professor search';
   document.getElementById('resultsTitle').textContent = state.resultsQuery || 'Search results';
   document.getElementById('resultsCount').textContent = state.resultsQuery
@@ -3327,16 +4121,18 @@ function professorCourseChip(course, professorName, selected) {
   const distribution = professorCourseDistribution(professorName, course.course_code);
   const totals = distribution ? gradeOutcomeTotals(distribution) : null;
   const titles = courseTitles(course);
-  const title = courseTitle(course);
+  const title = courseMetadata(course)?.officialTitle || courseTitle(course);
   const gpaLabel = totals?.gpa == null ? '' : `${totals.gpa.toFixed(2)} GPA`;
   const spark = distribution && totals?.outcomes
     ? renderSparkBars(distribution.counts, totals.outcomes, { ariaLabel: `${course.course_code} grade distribution preview` })
     : '';
   const accessibleGpa = gpaLabel || 'GPA unavailable';
   const accessibleLabel = `${course.course_code}, ${title}, ${accessibleGpa}`;
+  const requirement = getPrerequisiteIndicator(courseMetadata(course));
   const titleDetail = titles.length > 1 ? `Source-listed titles: ${titles.join(' · ')}` : title;
   return `<button type="button" class="professor-course-chip" data-course-code="${escapeHtml(course.course_code)}" aria-pressed="${String(selected)}" aria-label="${escapeHtml(accessibleLabel)}" title="${escapeHtml(titleDetail)}">
     <span class="professor-course-chip-code">${escapeHtml(course.course_code)}</span>
+    ${requirement ? `<span class="professor-course-chip-requirement" style="color:${requirement.color}">${prerequisiteIndicatorIcon(requirement.icon)}${escapeHtml(requirement.label)}</span>` : ''}
     ${gpaLabel ? `<span class="professor-course-chip-gpa">${escapeHtml(gpaLabel)}</span>` : ''}
      ${spark}
   </button>`;
@@ -3360,7 +4156,7 @@ function professorCourseMobileRecord(course, professorName, selected, index) {
     <div class="professor-mobile-record-main">
       <button type="button" class="professor-course-mobile-select" data-course-code="${escapeHtml(course.course_code)}" aria-pressed="${String(selected)}">
         <span class="professor-course-mobile-code">${escapeHtml(course.course_code)}</span>
-        <span class="professor-course-mobile-title">${escapeHtml(courseTitle(course))}</span>
+        <span class="professor-course-mobile-title">${escapeHtml(courseMetadata(course)?.officialTitle || courseTitle(course))}</span>
       </button>
       <span class="professor-mobile-record-gpa">${escapeHtml(gpa)}</span>
       <button type="button" class="professor-course-expand" data-professor-expansion-key="${escapeHtml(expansionKey)}" aria-expanded="${String(expanded)}" aria-controls="${detailId}" aria-label="${expanded ? 'Hide' : 'Show'} ${escapeHtml(course.course_code)} teaching record details"><span aria-hidden="true">›</span></button>
@@ -3442,8 +4238,8 @@ function renderProfessorPage(focusHeading = false, preserveScroll = false) {
     const selectedCourseDepartments = courseMetadata(selectedCourse)?.departments || [];
     contextCode.textContent = selectedCourse.course_code;
     contextTitle.hidden = false;
-    contextTitle.textContent = courseTitle(selectedCourse);
-    contextTitle.title = titles.length > 1 ? `Source-listed titles: ${titles.join(' · ')}` : courseTitle(selectedCourse);
+    contextTitle.textContent = courseMetadata(selectedCourse)?.officialTitle || courseTitle(selectedCourse);
+    contextTitle.title = titles.length > 1 ? `Source-listed titles: ${titles.join(' · ')}` : contextTitle.textContent;
     contextDepartment.hidden = !selectedCourseDepartments.length;
     contextDepartment.textContent = selectedCourseDepartments.length
       ? `Department: ${selectedCourseDepartments.join(' · ')}`
@@ -3515,8 +4311,8 @@ function renderProfessorPage(focusHeading = false, preserveScroll = false) {
   renderProfessorDashboard();
   syncProfessorPinButton();
   renderNavigatorPins();
-  if (focusHeading) setPage('professor', '#professorName');
-  else if (!preserveScroll) setPage('professor');
+  if (focusHeading) setPage('professor', '#professorName', { preserveScroll, guided: discoveryState.active });
+  else if (!preserveScroll) setPage('professor', null, { guided: discoveryState.active });
 }
 
 function renderProfessorDashboard() {
@@ -3573,9 +4369,9 @@ function updateProfessorRoute(push = false) {
     ? demoProfessorRoute(state.demoProfessorId, state.professorActiveTab)
     : state.currentProfessor ? professorRoute(state.currentProfessor.name) : '';
   if (!route) return;
-  if (location.hash !== route) {
+  if (currentRouteUrl() !== route) {
     const update = push ? history.pushState : history.replaceState;
-    update.call(history, null, '', `${location.pathname}${location.search}${route}`);
+    update.call(history, null, '', route);
   }
 }
 
@@ -3678,19 +4474,46 @@ function gpaMatchesRange(summary) {
 
 function renderGradeRows(counts, total) {
   return GRADE_ORDER.map(grade => {
-    const count = counts[grade];
-    const percentage = total ? count / total * 100 : 0;
-    const tooltip = `${percentage.toFixed(1)}% · ${count} ${count === 1 ? 'outcome' : 'outcomes'}`;
-    return `<div class="grade-column" role="img" tabindex="0" title="Grade ${grade}: ${tooltip}" data-tooltip="${tooltip}" aria-label="Grade ${grade}, ${percentage.toFixed(1)} percent, ${count} reported outcomes">
-      <span class="grade-percent">${percentage.toFixed(1)}%</span>
-      <div class="vertical-track"><span class="vertical-fill grade-${grade.toLowerCase()}" style="height:${percentage}%;background:${GRADE_COLORS[grade]}"></span></div>
-      <strong class="grade-label">${grade}</strong><span class="grade-count">${count}</span>
+    const model = getGradeChartModel({ counts }, total).find(item => item.grade === grade);
+    const count = model.count;
+    const hasPercentage = model.percentage != null;
+    const percentage = model.fillHeight;
+    const percentageLabel = hasPercentage ? `${percentage.toFixed(1)}%` : 'N/A';
+    const countLabel = count == null ? '–' : String(count);
+    const tooltip = `${percentageLabel} · ${countLabel === '–' ? 'count unavailable' : `${countLabel} outcomes`}`;
+    return `<div class="grade-column${hasPercentage ? '' : ' is-unavailable'}" role="img" tabindex="0" title="Grade ${grade}: ${tooltip}" data-tooltip="${tooltip}" aria-label="Grade ${grade}, ${percentageLabel}, ${countLabel} reported outcomes">
+      <span class="grade-percent">${percentageLabel}</span>
+      <div class="vertical-track"><span class="vertical-fill grade-${grade.toLowerCase()}" style="height:${percentage}%;background:${hasPercentage ? GRADE_COLORS[grade] : 'transparent'}"></span></div>
+      <strong class="grade-label">${grade}</strong><span class="grade-count">${countLabel}</span>
     </div>`;
   }).join('');
 }
 
+function getGradeChartModel(distribution, totalOverride = null) {
+  const counts = distribution?.counts || null;
+  const valid = counts && GRADE_ORDER.every(grade => Number.isInteger(counts[grade]) && counts[grade] >= 0);
+  const total = valid
+    ? GRADE_ORDER.reduce((sum, grade) => sum + counts[grade], 0)
+    : null;
+  const effectiveTotal = valid && Number.isFinite(totalOverride) && totalOverride >= 0
+    ? totalOverride
+    : total;
+  return GRADE_ORDER.map(grade => {
+    const count = valid ? counts[grade] : null;
+    const percentage = count !== null && effectiveTotal > 0 ? count / effectiveTotal * 100 : null;
+    return {
+      grade,
+      count,
+      percentage,
+      fillHeight: percentage ?? 0,
+      countLabel: count === null ? '–' : String(count),
+      percentageLabel: percentage === null ? 'N/A' : `${percentage.toFixed(1)}%`
+    };
+  });
+}
+
 function renderUnavailableGradeRows(message = 'Grade distribution is unavailable for this selection.') {
-  return `<div class="empty-box" role="status"><strong>Grade distribution unavailable.</strong><p>${escapeHtml(message)}</p></div>`;
+  return renderGradeRows(null, null);
 }
 
 function documentedPassRate(distribution) {
@@ -3723,12 +4546,12 @@ function rateDataFor(distribution, outcomes) {
 
 function renderRateStrip(rateData = null) {
   const items = [];
-  const passValue = rateData?.passRate == null ? 'Unavailable' : `${rateData.passRate.toFixed(1)}%`;
-  const aValue = rateData?.aRate == null ? 'Unavailable' : `${rateData.aRate.toFixed(1)}%`;
-  const withdrawalValue = rateData?.withdrawalRate == null ? 'Unavailable' : `${rateData.withdrawalRate.toFixed(1)}%`;
-  items.push(`<div><span>Pass Rate</span><strong class="${passValue === 'Unavailable' ? 'rate-unavailable' : ''}">${passValue}</strong><small>${escapeHtml(rateData?.passDefinition || 'Documented definition unavailable')}</small></div>`);
-  items.push(`<div><span>A Rate</span><strong class="${aValue === 'Unavailable' ? 'rate-unavailable' : ''}">${aValue}</strong><small>A outcomes / all reported outcomes</small></div>`);
-  items.push(`<div><span>Withdrawal Rate</span><strong class="${withdrawalValue === 'Unavailable' ? 'rate-unavailable' : ''}">${withdrawalValue}</strong><small>W outcomes / all reported outcomes</small></div>`);
+  const passValue = rateData?.passRate == null ? 'N/A' : `${rateData.passRate.toFixed(1)}%`;
+  const aValue = rateData?.aRate == null ? 'N/A' : `${rateData.aRate.toFixed(1)}%`;
+  const withdrawalValue = rateData?.withdrawalRate == null ? 'N/A' : `${rateData.withdrawalRate.toFixed(1)}%`;
+  items.push(`<div><span>Pass Rate</span><strong class="${passValue === 'N/A' ? 'rate-unavailable' : ''}">${passValue}</strong><small>${escapeHtml(rateData?.passDefinition || 'Documented definition unavailable')}</small></div>`);
+  items.push(`<div><span>A Rate</span><strong class="${aValue === 'N/A' ? 'rate-unavailable' : ''}">${aValue}</strong><small>A outcomes / all reported outcomes</small></div>`);
+  items.push(`<div><span>Withdrawal Rate</span><strong class="${withdrawalValue === 'N/A' ? 'rate-unavailable' : ''}">${withdrawalValue}</strong><small>W outcomes / all reported outcomes</small></div>`);
   return `<div class="rate-strip" aria-label="Grade rate summaries">${items.join('')}</div>`;
 }
 
@@ -3739,20 +4562,19 @@ function renderDistributionCard({
   message = '',
   notes = []
 }) {
-  const available = Boolean(distribution && outcomes);
+  const available = Boolean(distribution && completeGradeCounts(distribution));
   const unavailableMessage = message || 'Verified grade counts were not supplied for this selection.';
   const chart = available
     ? renderGradeRows(distribution.counts, outcomes)
     : renderUnavailableGradeRows(unavailableMessage);
   const chartSummary = available
     ? GRADE_ORDER.map(grade => `${grade} ${((distribution.counts[grade] / outcomes) * 100).toFixed(1)} percent, ${distribution.counts[grade]} reported outcomes`).join('; ')
-    : 'Grade distribution unavailable for this selection.';
+    : GRADE_ORDER.map(grade => `${grade} percentage N/A, count unavailable`).join('; ');
   const noteMarkup = notes.map(note => `<p class="gpa-note">${note}</p>`).join('');
   return `<article class="card distribution-card">
     <div class="card-header"><h3 class="card-title">${escapeHtml(title)}</h3><span class="distribution-scale">Aggregate Outcome %</span></div>
-     <div class="grade-table vertical-grade-table${available ? '' : ' unavailable-chart'}" aria-label="${escapeHtml(`${title}: ${chartSummary}`)}">${chart}</div>
-    ${available ? renderRateStrip(rateDataFor(distribution, outcomes)) : ''}
-    ${available && message ? `<p class="data-state" role="status">${escapeHtml(message)}</p>` : ''}
+     <div class="grade-table vertical-grade-table" aria-label="${escapeHtml(`${title}: ${chartSummary}`)}">${chart}</div>
+    ${renderRateStrip(available ? rateDataFor(distribution, outcomes) : null)}
     ${noteMarkup}
   </article>`;
 }
@@ -3998,29 +4820,29 @@ function renderExperienceRatingBars(summary, { sample = false } = {}) {
     const count = unavailable ? null : summary.ratings[value];
     const percentage = count == null ? null : count / summary.responseCount * 100;
     const width = percentage == null ? 0 : Math.max(0, Math.min(100, percentage));
-    const percentageLabel = percentage == null ? 'unavailable' : `${percentage.toFixed(percentage % 1 ? 1 : 0)} percent`;
-    const countLabel = count == null ? 'unavailable' : `${count} ${count === 1 ? 'response' : 'responses'}`;
+    const percentageLabel = percentage == null ? 'N/A' : `${percentage.toFixed(percentage % 1 ? 1 : 0)} percent`;
+    const countLabel = count == null ? 'N/A' : `${count} ${count === 1 ? 'response' : 'responses'}`;
     const title = `${value}, ${label}: ${percentageLabel}; ${countLabel}`;
     return `<div class="rating-bar rating-${value}" tabindex="0" role="img" title="${escapeHtml(title)}" aria-label="${escapeHtml(title)}">
       <span class="rating-bar-label"><strong>${value}</strong> ${label}</span>
       <span class="rating-bar-track"><span class="rating-bar-fill" style="width:${width}%;background:${color}"></span></span>
-      <span class="rating-bar-count">${count == null ? '—' : count}</span>
+      <span class="rating-bar-count">${count == null ? '–' : count}</span>
     </div>`;
   }).join('')}</div>`;
 }
 
 function renderExperienceSummary(summary, { includeProfessorPicker = false } = {}) {
   const hasTemporaryReviews = Boolean(summary.responseCount);
-  const quality = hasTemporaryReviews ? summary.quality.toFixed(1) : 'Unavailable';
+  const quality = hasTemporaryReviews ? formatAcademicMetric(summary.quality, 1) : null;
   const responseLabel = hasTemporaryReviews ? `${summary.responseCount} student ratings` : 'N/A';
-  return `<div class="experience-summary" aria-label="${hasTemporaryReviews ? 'Temporary student experience summary; Overall Teaching Quality' : 'Student experience summary; Overall Teaching Quality'}">
+  return `<div class="experience-summary${hasTemporaryReviews ? '' : ' is-unavailable'}" aria-label="${hasTemporaryReviews ? 'Temporary student experience summary; Overall Teaching Quality' : 'Student experience summary; Overall Teaching Quality'}">
     <article class="experience-score-card">
       ${renderProfilePrimaryMetric({
-        value: hasTemporaryReviews ? quality : null,
+        value: quality,
         scale: '/ 5',
         label: 'Quality',
         coverage: responseLabel,
-        ariaLabel: `Quality ${hasTemporaryReviews ? quality : 'not available'} out of 5; ${responseLabel}`
+        ariaLabel: `Quality ${hasTemporaryReviews ? quality : 'N/A'} out of 5; ${responseLabel}`
       })}
       ${renderExperienceMetricStack({
         quality: hasTemporaryReviews ? summary.quality : null,
@@ -4028,7 +4850,7 @@ function renderExperienceSummary(summary, { includeProfessorPicker = false } = {
         difficulty: hasTemporaryReviews ? summary.difficulty : null,
         ariaLabel: hasTemporaryReviews ? 'Temporary student experience metrics' : 'Student experience metrics unavailable for this selection'
       })}
-      <p class="experience-availability">${hasTemporaryReviews ? 'Temporary demonstration results only. These reviews are local, not verified, and not published.' : 'No temporary demonstration reviews are available for this selection. Verified statistics remain separate.'}</p>
+      ${hasTemporaryReviews ? '<p class="experience-availability">Temporary demonstration results only. These reviews are local, not verified, and not published.</p>' : ''}
       ${includeProfessorPicker ? '<div class="professor-course-picker-mount" id="professorCoursePickerMount"></div>' : ''}
     </article>
     <article class="rating-distribution">
@@ -4049,16 +4871,16 @@ function renderExperienceMetricStack({ quality = null, wouldTakeAgain = null, di
   ).join('');
   return `<div class="experience-metric-list" aria-label="${escapeHtml(ariaLabel)}">
     <div class="experience-metric ${qualityValue == null ? 'is-unavailable' : ''}">
-      <div class="experience-metric-head"><span>Teaching Quality</span><strong>${qualityValue == null ? 'Unavailable' : `${qualityValue.toFixed(1)} / 5`}</strong></div>
-      <div class="metric-progress" role="img" aria-label="Teaching Quality ${qualityValue == null ? 'not available' : `${qualityValue.toFixed(1)} out of 5`}"><span style="width:${qualityPercent}%"></span></div>
+      <div class="experience-metric-head"><span>Teaching Quality</span><strong>${qualityValue == null ? 'N/A' : `${qualityValue.toFixed(1)} / 5`}</strong></div>
+      <div class="metric-progress" role="img" aria-label="Teaching Quality ${qualityValue == null ? 'N/A' : `${qualityValue.toFixed(1)} out of 5`}"><span style="width:${qualityPercent}%"></span></div>
     </div>
     <div class="experience-metric ${againValue == null ? 'is-unavailable' : ''}">
-      <div class="experience-metric-head"><span>Would Take Again</span><strong>${againValue == null ? 'Unavailable' : `${againValue.toFixed(0)}%`}</strong></div>
-      <div class="metric-progress" role="img" aria-label="Would Take Again ${againValue == null ? 'not available' : `${againValue.toFixed(0)} percent`}"><span style="width:${againValue == null ? 0 : Math.max(0, Math.min(100, againValue))}%"></span></div>
+      <div class="experience-metric-head"><span>Would Take Again</span><strong>${againValue == null ? 'N/A' : `${againValue.toFixed(0)}%`}</strong></div>
+      <div class="metric-progress" role="img" aria-label="Would Take Again ${againValue == null ? 'N/A' : `${againValue.toFixed(0)} percent`}"><span style="width:${againValue == null ? 0 : Math.max(0, Math.min(100, againValue))}%"></span></div>
     </div>
     <div class="experience-metric ${difficultyValue == null ? 'is-unavailable' : ''}">
-      <div class="experience-metric-head"><span>Difficulty</span><strong>${difficultyValue == null ? 'Unavailable' : `${difficultyValue.toFixed(1)} / 5`}</strong></div>
-      <div class="difficulty-scale" role="img" aria-label="Course difficulty ${difficultyValue == null ? 'not available' : `${difficultyValue.toFixed(1)} out of 5`}">${difficultySegments}</div>
+      <div class="experience-metric-head"><span>Difficulty</span><strong>${difficultyValue == null ? 'N/A' : `${difficultyValue.toFixed(1)} / 5`}</strong></div>
+      <div class="difficulty-scale" role="img" aria-label="Course difficulty ${difficultyValue == null ? 'N/A' : `${difficultyValue.toFixed(1)} out of 5`}">${difficultySegments}</div>
     </div>
   </div>`;
 }
@@ -4066,7 +4888,7 @@ function renderExperienceMetricStack({ quality = null, wouldTakeAgain = null, di
 // "Based on 0 verified ratings" is intentionally not rendered when data is missing.
 function renderUnavailableExperiencePanel(message = 'Verified student experience data unavailable.', { includeProfessorPicker = false } = {}) {
   // “Based on 0 verified ratings” is intentionally not rendered: missing data is unavailable, not zero.
-  const summary = { responseCount: 0, quality: null, difficulty: null, wouldTakeAgain: null, ratings: Object.fromEntries(EXPERIENCE_RATING_SCALE.map(({ value }) => [value, 0])) };
+  const summary = { responseCount: 0, quality: null, difficulty: null, wouldTakeAgain: null, ratings: Object.fromEntries(EXPERIENCE_RATING_SCALE.map(({ value }) => [value, null])) };
   return renderExperienceSummary(summary, { includeProfessorPicker });
 }
 
@@ -4423,24 +5245,24 @@ function renderInstructorTable() {
 }
 
 function courseRouteWithoutCompare() {
-  if (!state.currentCourse) return '#home';
+  if (!state.currentCourse) return '/';
   const params = routeParams();
   params.delete('compare');
   params.set('instructor', state.selectedInstructor);
   params.set('term', state.selectedTerm);
   params.set('tab', state.activeTab);
   params.set('sort', state.reviewSort);
-  return `#course/${encodeURIComponent(state.currentCourse.course_code)}?${params.toString()}`;
+  return `/course/${encodeURIComponent(state.currentCourse.course_code)}?${params.toString()}`;
 }
 
 function comparisonRoute() {
-  if (!state.currentCourse) return '#home';
+  if (!state.currentCourse) return '/';
   const params = routeParams();
   params.set('instructor', state.selectedInstructor);
   params.set('term', state.selectedTerm);
   params.set('tab', state.activeTab);
   params.set('sort', state.reviewSort);
-  return `#compare/${encodeURIComponent(state.currentCourse.course_code)}?${params.toString()}`;
+  return `/compare/${encodeURIComponent(state.currentCourse.course_code)}?${params.toString()}`;
 }
 
 function openComparison() {
@@ -4621,23 +5443,23 @@ function renderCoursePage(focusHeading = false, preserveScroll = false) {
   renderCompareTray();
   instructorSection.hidden = false;
   if (focusHeading) {
-    setPage('course', '#courseProfileIdentity .course-title');
+    setPage('course', '#courseProfileIdentity .course-title', { preserveScroll, guided: discoveryState.active });
   } else if (!preserveScroll) {
-    setPage('course');
+    setPage('course', null, { guided: discoveryState.active });
   }
 }
 
 function updateRouteForCourse(push = false) {
   if (!state.currentCourse) return;
-  const hash = courseRoute(
+  const route = courseRoute(
     state.currentCourse.course_code,
     state.selectedInstructor,
     state.selectedTerm,
     state.activeTab
   );
-  if (location.hash !== hash) {
+  if (currentRouteUrl() !== route) {
     const update = push ? history.pushState : history.replaceState;
-    update.call(history, null, '', `${location.pathname}${location.search}${hash}`);
+    update.call(history, null, '', route);
   }
 }
 
@@ -5062,11 +5884,28 @@ function submitReview(event) {
 }
 
 function parseHash() {
-  const hash = location.hash || '#home';
-  const separator = hash.indexOf('?');
-  const path = (separator < 0 ? hash : hash.slice(0, separator)).slice(1);
-  const params = new URLSearchParams(separator < 0 ? '' : hash.slice(separator + 1));
-  return { path, params };
+  const legacy = location.hash || '';
+  if (legacy) {
+    const separator = legacy.indexOf('?');
+    const path = (separator < 0 ? legacy : legacy.slice(0, separator)).slice(1) || 'home';
+    const params = new URLSearchParams(separator < 0 ? '' : legacy.slice(separator + 1));
+    return { path, params, legacy: true };
+  }
+
+  const routeParam = new URLSearchParams(location.search).get('__route');
+  if (routeParam) {
+    const fallback = new URL(routeParam, location.origin);
+    const path = fallback.pathname.replace(/^\/+|\/+$/g, '') || 'home';
+    return { path, params: new URLSearchParams(fallback.search), fallback: true };
+  }
+
+  const pathname = location.pathname.replace(/^\/+|\/+$/g, '');
+  const normalized = pathname === 'index.html' ? '' : pathname;
+  return {
+    path: normalized || 'home',
+    params: new URLSearchParams(location.search),
+    legacy: false
+  };
 }
 
 function invalidRoute() {
@@ -5075,7 +5914,7 @@ function invalidRoute() {
   state.demoProfessorId = null;
   document.getElementById('homeSearchStatus').textContent = 'That page could not be found. Search for a course or professor to continue.';
   setPage('home', '.home-title');
-  history.replaceState(null, '', `${location.pathname}${location.search}#home`);
+  history.replaceState(null, '', '/');
 }
 
 function resolveRoute() {
@@ -5085,8 +5924,25 @@ function resolveRoute() {
   closeNavigationPopover({ restoreFocus: false });
   closeSearchPopover({ restoreFocus: false });
   closeSuggestions();
-  const { path, params } = parseHash();
+  const parsedRoute = parseHash();
+  const { path, params } = parsedRoute;
+  if (parsedRoute.legacy || parsedRoute.fallback || location.pathname === '/index.html') {
+    history.replaceState(null, '', serializeRoute(path, params));
+  }
+  if (path === 'demo' || path === 'discover') {
+    restoreGuidedDiscoveryFromRoute(params);
+    if (!discoveryState.active) {
+      resetDiscoveryState();
+      discoveryState.active = true;
+      discoveryState.dataMode = DATA_SCOPE.ACTUAL;
+      discoveryState.stage = DISCOVERY_STAGE.INTRO;
+    }
+    setPage('guided', '#discoveryIntroHeading', { preserveScroll: true, guided: true });
+    renderGuidedDiscovery();
+    return;
+  }
   if (!path || path === 'home') {
+    resetDiscoveryState();
     state.currentCourse = null;
     state.currentProfessor = null;
     state.demoProfessorId = null;
@@ -5099,16 +5955,24 @@ function resolveRoute() {
   }
 
   if (path === 'demo/sample' || path === 'demo/doc-champagne') {
+    resetDiscoveryState();
     state.currentCourse = null;
     state.currentProfessor = null;
     state.demoProfessorId = null;
+    mountDemoSearchSurface(false);
     setPage('demo', '#demoPage h1');
     const defaultDemoTab = document.querySelector('.demo-tabs [data-tab="experience"], .demo-tabs#demo-tab-experience, #demo-tab-experience');
-    if (defaultDemoTab && typeof activateDemoTab === 'function') activateDemoTab(defaultDemoTab);
+    const requestedDemoTab = params.get('tab') === 'gpa' ? 'gpa' : 'experience';
+    const selectedDemoTab = document.querySelector(`#demoPage .demo-tabs [data-tab="${requestedDemoTab}"]`) || defaultDemoTab;
+    if (selectedDemoTab && typeof activateDemoTab === 'function') {
+      if (selectedDemoTab === defaultDemoTab && requestedDemoTab === 'experience') activateDemoTab(defaultDemoTab);
+      else activateDemoTab(selectedDemoTab, false, false);
+    }
     return;
   }
 
   if (path.startsWith('demo/professor/')) {
+    resetDiscoveryState();
     const id = decodePart(path.slice('demo/professor/'.length));
     if (!demoProfessorForId(id)) return invalidRoute();
     state.currentCourse = null;
@@ -5121,6 +5985,7 @@ function resolveRoute() {
   }
 
   if (path === 'about' || path === 'perspectives') {
+    resetDiscoveryState();
     state.currentCourse = null;
     state.currentProfessor = null;
     const section = path === 'perspectives' ? 'perspectives' : params.get('section');
@@ -5135,6 +6000,7 @@ function resolveRoute() {
   }
 
   if (path.startsWith('results/')) {
+    resetDiscoveryState();
     const mode = path.slice('results/'.length);
     if (mode !== 'courses' && mode !== 'professors') return invalidRoute();
     state.resultsMode = mode;
@@ -5153,7 +6019,7 @@ function resolveRoute() {
   if (path.startsWith('compare/')) {
     if (!FEATURE_CONFIG.compareMode) return invalidRoute();
     const code = decodePart(path.slice('compare/'.length));
-    const course = state.courses.find(item => item.course_code === code);
+    const course = state.courses.find(item => normalizedCourseCode(item.course_code) === normalizedCourseCode(code));
     if (!course) return invalidRoute();
     state.currentCourse = course;
     state.currentProfessor = null;
@@ -5170,8 +6036,21 @@ function resolveRoute() {
 
   if (path.startsWith('course/')) {
     const code = decodePart(path.slice('course/'.length));
-    const course = state.courses.find(item => item.course_code === code);
+    const course = state.courses.find(item => normalizedCourseCode(item.course_code) === normalizedCourseCode(code));
     if (!course) return invalidRoute();
+    const guided = params.get('guide') === '1';
+    if (guided) {
+      restoreGuidedDiscoveryFromRoute(params, {
+        mode: 'courses',
+        stage: params.get('guideStage') || DISCOVERY_STAGE.PROFILE,
+        perspective: params.get('guidePerspective') || 'course',
+        courseCode: code,
+        tab: params.get('tab') === 'gpa' ? 'gpa' : 'experience',
+        term: params.get('term') || 'all'
+      });
+    } else {
+      resetDiscoveryState();
+    }
     state.currentCourse = course;
     state.currentProfessor = null;
     state.demoProfessorId = null;
@@ -5179,7 +6058,7 @@ function resolveRoute() {
     searchForms.forEach(form => { form.querySelector('.search-input').value = state.searchQuery; });
     syncSearchMode(state.searchMode);
     recordRecentView('course', course.course_code);
-    renderCoursePage(true);
+    renderCoursePage(true, guided);
     return;
   }
 
@@ -5188,6 +6067,7 @@ function resolveRoute() {
     const sourceName = PROFESSOR_SEARCH_ALIASES.get(requestedName) || requestedName;
     const professor = state.professors.find(person => person.name === sourceName);
     if (!professor) return invalidRoute();
+    const guided = params.get('guide') === '1';
     const changedProfessor = state.currentProfessor?.name !== professor.name;
     state.currentProfessor = professor;
     state.currentCourse = null;
@@ -5213,10 +6093,23 @@ function resolveRoute() {
     if (changedProfessor) state.professorCoursesExpanded = false;
     state.searchMode = params.get('search') === 'courses' ? 'courses' : 'professors';
     state.searchQuery = params.get('q') || '';
+    if (guided) {
+      restoreGuidedDiscoveryFromRoute(params, {
+        mode: 'professors',
+        stage: params.get('guideStage') || DISCOVERY_STAGE.PROFILE,
+        perspective: params.get('guidePerspective') || 'professor',
+        professorName: professor.name,
+        courseCode: state.professorSelectedCourse,
+        tab: state.professorActiveTab,
+        term: state.selectedTerm
+      });
+    } else {
+      resetDiscoveryState();
+    }
     searchForms.forEach(form => { form.querySelector('.search-input').value = state.searchQuery; });
     syncSearchMode(state.searchMode);
     recordRecentView('professor', professor.name);
-    renderProfessorPage(true);
+    renderProfessorPage(true, guided);
     return;
   }
 
@@ -5231,7 +6124,7 @@ async function loadData() {
   document.getElementById('homeSearchStatus').textContent = 'Loading historical course and instructor records…';
   document.getElementById('retryDataButton').hidden = true;
   renderSuggestions();
-  if ((location.hash || '').startsWith('#results/')) renderResultsPage();
+  if (parseHash().path.startsWith('results/')) renderResultsPage();
   try {
     const [courses, offerings, grades, manifest, catalog] = await Promise.all([
       fetch(`${DATA_ROOT}courses.json`),
@@ -5263,7 +6156,7 @@ async function loadData() {
         typeof manifestData.prepared_on !== 'string') {
       throw new Error('Course, instructor, grade, or source metadata has an unexpected format.');
     }
-    state.courses = courseData;
+    state.courses = mergeCatalogCourses(courseData, catalogData);
     state.offerings = offeringData;
     state.gradeDistributions = gradeData;
     state.catalogRecords = catalogData;
@@ -5296,14 +6189,149 @@ async function loadData() {
 }
 
 searchForms.forEach(attachSearch);
+const demoSearchForm = document.getElementById('demoSearchForm');
+const demoSearchInput = document.getElementById('demoSearchInput');
+if (demoSearchForm && demoSearchInput) {
+  demoSearchForm.querySelectorAll('[data-demo-search-mode]').forEach(button => {
+    button.addEventListener('click', () => syncDemoSearchMode(button.dataset.demoSearchMode));
+  });
+  demoSearchInput.addEventListener('input', () => {
+    demoSearchInput.removeAttribute('aria-invalid');
+    state.demoSearchQuery = demoSearchInput.value;
+    state.demoSearchResults = demoSearchResults();
+    state.demoSearchActiveIndex = -1;
+    renderDemoSearchResults();
+  });
+  demoSearchInput.addEventListener('focus', () => {
+    state.demoSearchResults = demoSearchResults();
+    renderDemoSearchResults();
+  });
+  demoSearchInput.addEventListener('keydown', event => {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      const direction = event.key === 'ArrowDown' ? 1 : -1;
+      const count = state.demoSearchResults.length;
+      if (!count) return;
+      state.demoSearchActiveIndex = state.demoSearchActiveIndex < 0
+        ? direction > 0 ? 0 : count - 1
+        : (state.demoSearchActiveIndex + direction + count) % count;
+      renderDemoSearchResults();
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      if (state.demoSearchActiveIndex >= 0) {
+        openDemoSearchResult(state.demoSearchActiveIndex);
+      } else if (state.demoSearchResults.length === 1) {
+        openDemoSearchResult(0);
+      }
+    } else if (event.key === 'Escape') {
+      state.demoSearchQuery = '';
+      state.demoSearchResults = [];
+      state.demoSearchActiveIndex = -1;
+      demoSearchInput.value = '';
+      renderDemoSearchResults();
+    }
+  });
+  demoSearchForm.addEventListener('submit', event => {
+    event.preventDefault();
+    if (state.demoSearchActiveIndex >= 0) openDemoSearchResult(state.demoSearchActiveIndex);
+    else if (state.demoSearchResults.length === 1) openDemoSearchResult(0);
+    else renderDemoSearchResults();
+  });
+  document.querySelectorAll('[data-demo-suggestion]').forEach(button => {
+    button.addEventListener('click', () => {
+      syncDemoSearchMode(button.dataset.demoSuggestionMode);
+      state.demoSearchQuery = button.dataset.demoSuggestion;
+      demoSearchInput.value = state.demoSearchQuery;
+      state.demoSearchResults = demoSearchResults();
+      state.demoSearchActiveIndex = 0;
+      renderDemoSearchResults();
+      if (state.demoSearchResults.length === 1) openDemoSearchResult(0);
+    });
+  });
+  syncDemoSearchMode('courses');
+}
+const discoverySearchForm = document.getElementById('discoverySearchForm');
+const discoverySearchInput = document.getElementById('discoverySearchInput');
+if (discoverySearchForm && discoverySearchInput) {
+  document.querySelectorAll('[data-discovery-direction]').forEach(button => {
+    button.addEventListener('click', () => chooseDiscoveryDirection(button.dataset.discoveryDirection));
+  });
+  document.querySelector('[data-discovery-skip]')?.addEventListener('click', () => chooseDiscoveryDirection('courses'));
+  document.querySelectorAll('[data-discovery-mode]').forEach(button => {
+    button.addEventListener('click', () => setDiscoverySearchMode(button.dataset.discoveryMode));
+  });
+  discoverySearchInput.addEventListener('input', () => {
+    discoveryState.query = discoverySearchInput.value;
+    discoveryState.results = getDiscoveryResults(discoveryState.query);
+    discoveryState.activeResultIndex = -1;
+    renderDiscoverySearchSuggestions();
+  });
+  discoverySearchInput.addEventListener('focus', () => {
+    discoveryState.results = getDiscoveryResults(discoveryState.query);
+    renderDiscoverySearchSuggestions();
+  });
+  discoverySearchInput.addEventListener('keydown', event => {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      const count = discoveryState.results.length;
+      if (!count) return;
+      const direction = event.key === 'ArrowDown' ? 1 : -1;
+      discoveryState.activeResultIndex = discoveryState.activeResultIndex < 0
+        ? direction > 0 ? 0 : count - 1
+        : (discoveryState.activeResultIndex + direction + count) % count;
+      renderDiscoverySearchSuggestions();
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      if (discoveryState.activeResultIndex >= 0) selectDiscoveryResult(discoveryState.activeResultIndex);
+      else submitDiscoverySearch(discoverySearchInput.value);
+    } else if (event.key === 'Escape') {
+      discoveryState.activeResultIndex = -1;
+      discoveryState.results = [];
+      renderDiscoverySearchSuggestions();
+    }
+  });
+  discoverySearchForm.addEventListener('submit', event => {
+    event.preventDefault();
+    submitDiscoverySearch(discoverySearchInput.value);
+  });
+}
+document.addEventListener('click', event => {
+  const courseButton = event.target.closest('[data-discovery-course]');
+  if (courseButton) {
+    selectDiscoveryProfessorCourse(courseButton.dataset.discoveryCourse);
+    return;
+  }
+  if (event.target.closest('[data-discovery-overall]')) {
+    openGuidedProfessorProfile({ name: discoveryState.professorName, tab: discoveryState.activeTab });
+    return;
+  }
+  if (event.target.closest('[data-discovery-other-instructors]')) {
+    exploreOtherInstructors();
+    return;
+  }
+  if (event.target.closest('[data-discovery-return-professor]')) {
+    returnToGuidedProfessor();
+  }
+});
 document.getElementById('retryDataButton').addEventListener('click', loadData);
 document.getElementById('homeLink').addEventListener('click', event => {
   event.preventDefault();
-  navigateToHash('#home');
+  navigateToHash('/');
 });
 
 let demoTabs = [...document.querySelectorAll('.demo-tabs [role="tab"]')];
-function activateDemoTab(tab, focus = false) {
+function updateDemoRoute(push = false) {
+  const { path } = parseHash();
+  if (path !== 'demo/sample' && path !== 'demo/doc-champagne') return;
+  const selected = document.querySelector('#demoPage .demo-tabs [aria-selected="true"]');
+  const route = demoCourseRoute(selected?.id.endsWith('gpa') ? 'gpa' : 'experience');
+  if (currentRouteUrl() === route) return;
+  const update = push ? history.pushState : history.replaceState;
+  update.call(history, null, '', route);
+  resolveRoute();
+}
+
+function activateDemoTab(tab, focus = false, updateRoute = true) {
   demoTabs.forEach(item => {
     const selected = item === tab;
     item.setAttribute('aria-selected', String(selected));
@@ -5311,6 +6339,7 @@ function activateDemoTab(tab, focus = false) {
     document.getElementById(item.getAttribute('aria-controls')).classList.toggle('active', selected);
   });
   syncTabSlider(document.querySelector('.demo-tabs'));
+  if (updateRoute) updateDemoRoute(true);
   if (focus) tab.focus();
 }
 
@@ -5332,6 +6361,27 @@ document.querySelector('.demo-tabs').addEventListener('keydown', event => {
 });
 
 document.addEventListener('click', event => {
+  const requirementTrigger = event.target.closest('.course-requirement-indicator');
+  if (requirementTrigger) {
+    event.preventDefault();
+    const popover = document.getElementById(requirementTrigger.getAttribute('aria-controls'));
+    if (!popover) return;
+    if (openCourseRequirements?.popover === popover) {
+      popover.hidden = true;
+      requirementTrigger.setAttribute('aria-expanded', 'false');
+      openCourseRequirements = null;
+      return;
+    }
+    if (openCourseRequirements) {
+      openCourseRequirements.popover.hidden = true;
+      openCourseRequirements.trigger.setAttribute('aria-expanded', 'false');
+    }
+    closeCourseInfoPopover({ restoreFocus: false });
+    popover.hidden = false;
+    requirementTrigger.setAttribute('aria-expanded', 'true');
+    openCourseRequirements = { trigger: requirementTrigger, popover };
+    return;
+  }
   const trigger = event.target.closest('.course-info-trigger');
   if (trigger) {
     event.preventDefault();
@@ -5344,16 +6394,32 @@ document.addEventListener('click', event => {
     closeCourseInfoPopover();
     return;
   }
+  if (openCourseRequirements && !openCourseRequirements.popover.contains(event.target) && !openCourseRequirements.trigger.contains(event.target)) {
+    openCourseRequirements.popover.hidden = true;
+    openCourseRequirements.trigger.setAttribute('aria-expanded', 'false');
+    openCourseRequirements = null;
+  }
   if (openCourseInfo && !openCourseInfo.popover.contains(event.target)) {
     closeCourseInfoPopover({ restoreFocus: false });
   }
 });
 
 document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && openCourseRequirements) {
+    event.preventDefault();
+    openCourseRequirements.popover.hidden = true;
+    openCourseRequirements.trigger.setAttribute('aria-expanded', 'false');
+    openCourseRequirements = null;
+    return;
+  }
   if (event.key === 'Escape' && openCourseInfo) {
     event.preventDefault();
     closeCourseInfoPopover();
   }
+});
+document.getElementById('resultsPrerequisiteFilter')?.addEventListener('change', event => {
+  state.prerequisiteFilter = event.target.value;
+  renderResultsPage();
 });
 window.addEventListener('resize', repositionCourseInfoPopover);
 window.addEventListener('scroll', repositionCourseInfoPopover, { passive: true });
@@ -5574,6 +6640,18 @@ document.addEventListener('keydown', event => {
 });
 
 document.addEventListener('click', event => {
+  const internalLink = event.target.closest('a[href]');
+  if (internalLink && !event.defaultPrevented && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+    const href = internalLink.getAttribute('href') || '';
+    const isLegacyRoute = href.startsWith('#');
+    const target = isLegacyRoute ? cleanRoute(href) : new URL(href, window.location.href);
+    const isInternal = isLegacyRoute || (target.origin === window.location.origin && target.pathname.startsWith('/'));
+    if (isInternal) {
+      event.preventDefault();
+      navigateToHash(isLegacyRoute ? target : `${target.pathname}${target.search}`);
+      return;
+    }
+  }
   if (!event.target.closest('.topbar')) {
     closeNavigationPopover({ restoreFocus: false });
     closeSearchPopover({ restoreFocus: false });
@@ -5585,7 +6663,6 @@ document.addEventListener('click', event => {
   });
 });
 
-window.addEventListener('hashchange', resolveRoute);
 window.addEventListener('popstate', resolveRoute);
 
 function animateAboutCharts({ prepare = false, progress = null } = {}) {

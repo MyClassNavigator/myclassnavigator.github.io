@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>MyClassNavigator</title>
+  </head>
+  <body>
+    <script>
+      (() => {
+        const requested = `${window.location.pathname}${window.location.search}`;
+        const route = requested === '/404.html' ? '/' : requested;
+        const target = `/?__route=${encodeURIComponent(route)}`;
+        window.location.replace(target);
+      })();
+    </script>
+  </body>
+</html>

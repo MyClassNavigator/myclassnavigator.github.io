@@ -6,12 +6,13 @@ This is the reviewed allowlist for the separate public release workspace. [prepa
 
 - `index.html`, `app.js`, `styles.css`, and `favicon.svg` - the dependency-free application and existing compass/Paper & Ink identity.
 - `.nojekyll` - static GitHub Pages marker.
+- `404.html` - GitHub Pages fallback that preserves clean paths by redirecting the requested route through the root application before the History API canonicalizes it.
 - `README.md` - the public product README with founder, route, copyright, and data disclosures.
 - `docs/DATA-TRANSPARENCY.md` and this manifest - public release boundary documentation.
 - No product screenshots are approved for this release. Existing audit captures remain private and are excluded from the public allowlist.
 - `data/courses.json` and `data/offerings.json` - sanitized historical course and instructor assignment records from the reviewed INEF0002687 source.
 - `data/grade-distributions.json` - empty because no verified grade distributions are authorized for this release.
-- `data/catalog-courses.json` - previously approved sanitized catalog metadata for the isolated ENTR demonstration contexts.
+- `data/catalog-courses.json` - the existing limited catalog metadata subset, retained only as previously approved. The completed 2,646-course catalog, catalog-only index, descriptions, and requirement text remain private pending field-level redistribution approval.
 - `data/manifest.json` - the public parser manifest, including the included and excluded field lists and historical-assignment disclosure.
 
 ## Explicitly excluded

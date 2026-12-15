@@ -1,79 +1,115 @@
+<div align="center">
+
+<a href="https://myclassnavigator.github.io/">
+  <img src="https://myclassnavigator.github.io/favicon.svg" width="100" alt="Explore MyClassNavigator">
+</a>
+
 # MyClassNavigator
 
-Your academic navigator.
+### Your academic navigator.
 
-[Live Demo](https://myclassnavigator.github.io/) · [Interactive Pitch](https://myclassnavigator.github.io/#about) · [Sample Profile](https://myclassnavigator.github.io/#demo/sample) · [Founder's LinkedIn](https://www.linkedin.com/in/vytdo/)
+Two perspectives. One informed decision.
 
-> The v0.2 academic-data update is pending publication. The public repository is [MyClassNavigator/myclassnavigator.github.io](https://github.com/MyClassNavigator/myclassnavigator.github.io), and the organization is [MyClassNavigator](https://github.com/MyClassNavigator).
+[Live Demo](https://myclassnavigator.github.io/) | [Interactive Pitch](https://myclassnavigator.github.io/#about) | [Sample Profile](https://myclassnavigator.github.io/#demo/sample) | [Founder's LinkedIn](https://www.linkedin.com/in/vytdo/)
 
-## About
-
-MyClassNavigator is an independent, student-built academic navigation platform bringing student experiences and historical academic outcomes together.
-
-The project is independent and is not officially affiliated with or endorsed by the University of North Georgia.
-
-## Two perspectives. One informed decision.
-
-Student Experience gives context around workload, teaching style, difficulty, and whether students would take a class again. Average GPA and Grade Distribution show historical academic outcomes when compatible verified records are available. They remain separate perspectives so students can decide what matters to them.
-
-## Product preview
-
-Founder-approved exact-viewport screenshots are not included in this public release. Product captures remain private until the final visual review is complete.
-
-## Current features
-
-- Historical course and instructor search across the reviewed Spring, Summer, and Fall 2026 assignment records.
-- Course and professor profile composition with scope-aware tabs and unavailable-data states.
-- Separate Student Experience and Average GPA perspectives.
-- Fictional About showcase and canonical `#demo/sample` profile.
-- Temporary, local Student Experience reviews with optional self-reported grades.
-- Device-local My Navigator saves and bounded in-memory Navigator Pins.
-- Quick Search, profile sharing, responsive layouts, keyboard interactions, and reduced-motion handling.
-- Optional support as a mock-up only; no payments, subscriptions, or unlock limits.
-
-Public reviews, enrollment verification, persistent accounts, transcripts, uploads, and Course Signals are not implemented public features. Professor comparison remains a disabled concept preview.
-
-## Roadmap
-
-- Additional verified academic sources with documented redistribution rights and population definitions.
-- Moderated public reviews with privacy, consent, abuse-prevention, and retention policies.
-- Accounts and cross-device features only after security and consent review.
-- Clearly scoped planning concepts such as Semester Fit and Course Signals.
-
-## Data transparency
-
-- The public release contains a sanitized export of historical course and instructor assignment relationships from UNG institutional data request INEF0002687.
-- The export contains course codes, source-listed titles, source-listed teaching departments, terms, and instructor names. It excludes the original workbook, CRNs, source-row identifiers, student information, private correspondence, and grade distributions.
-- These records describe historical recorded teaching assignments, not current availability or future teaching commitments.
-- About and `#demo/sample` values are fictional interface demonstrations and are never attached to real professors.
-- Real Student Experience, GPA, Grade Distribution, and review data remain unavailable unless separately verified and authorized.
-- Temporary reviews remain in memory on the current page and disappear on refresh.
-- Self-Reported Grade is optional and never changes official GPA, grade distributions, rating calculations, or verified academic data.
-- All unavailable information is labeled as unavailable rather than invented.
-
-See [DATA-TRANSPARENCY.md](./docs/DATA-TRANSPARENCY.md) and [PUBLIC-FILES.md](./docs/PUBLIC-FILES.md) for the release boundary.
-
-## Founder
-
-**Vy Do**<br>
-Founder & Product Developer<br>
-[LinkedIn](https://www.linkedin.com/in/vytdo/)
-
-## Technology
-
-HTML, CSS, and JavaScript. The application is dependency-free, uses relative assets and hash-based navigation, and does not require a build step.
-
-## Copyright and usage
-
-Copyright (c) 2026 Vy Do.
-
-All rights reserved with respect to original MyClassNavigator materials owned by the author.
-
-Third-party materials remain subject to their respective ownership and licensing terms.
-
-This is not an open-source software release. Historical contributor attribution and any legally required acknowledgments remain preserved in private records.
+</div>
 
 ---
 
-Built by Students.<br>
-Made for Students.
+## A semester is an investment.
+
+Choosing a class shouldn't come down to an available seat or someone else's opinion.
+
+MyClassNavigator brings academic information and student experiences together, giving students the freedom to decide what matters most to them.
+
+Because no two students learn the same way, and what makes a professor the right choice for one student may not make them the right choice for another.
+
+## Two perspectives. Your decision.
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+### Student Experience
+
+Understand the experience behind the classroom.
+
+- Teaching quality
+- Difficulty and workload
+- Student feedback
+- Would Take Again
+
+</td>
+<td width="50%" valign="top">
+
+### Academic Outcomes
+
+Understand the numbers behind the classroom when verified records are available.
+
+- Average GPA
+- Grade distributions
+- Historical teaching assignments
+- Academic trends
+
+</td>
+</tr>
+</table>
+
+Neither perspective tells the whole story. Together, they help students make decisions that reflect their own priorities.
+
+## What we're building
+
+| Feature | Experience |
+| :--- | :--- |
+| Academic Search | Discover courses and professors in one place. |
+| Academic Profiles | Explore course and professor information from either perspective. |
+| Navigator Pins | Keep important professor information within reach while browsing. |
+| My Navigator | Save courses and professors that matter to you. |
+| Data Transparency | Understand where information comes from and what it represents. |
+
+## The journey so far
+
+**v0.1.0 | The Foundation**  
+Released December 14, 2026.
+
+Our first public prototype introduced the Navigator experience through interactive storytelling, fictional academic profiles, and exploratory product features.
+
+**v0.2.0 | Academic Discovery**  
+Released December 14, 2026.
+
+This release adds sanitized historical course and instructor assignment search for Spring, Summer, and Fall 2026, while preserving unavailable states for unverified academic outcomes.
+
+## Built with intention.
+
+MyClassNavigator believes that academic information should be accessible, understandable, and transparent.
+
+Official academic information and student-submitted experiences are treated as separate sources of insight. Unavailable information is never replaced with invented statistics.
+
+The public release includes a sanitized field-limited assignment export from UNG institutional data request `INEF0002687`. It excludes the original workbook, CRNs, source-row identifiers, student information, private correspondence, and grade distributions. These records describe historical teaching assignments, not current availability or future commitments.
+
+The About experience and `#demo/sample` profile remain clearly identified fictional demonstrations and are isolated from real academic records.
+
+[Read our Data Transparency Statement](https://github.com/MyClassNavigator/myclassnavigator.github.io/blob/main/docs/DATA-TRANSPARENCY.md) | [Read the Public Files Manifest](https://github.com/MyClassNavigator/myclassnavigator.github.io/blob/main/docs/PUBLIC-FILES.md)
+
+---
+
+<div align="center">
+
+### Built by Students.
+### Made for Students.
+
+An independent venture founded and developed by
+
+**[Vy Do](https://www.linkedin.com/in/vytdo/)**
+
+Founder & Product Developer.
+
+Established 2026.
+
+[Visit MyClassNavigator](https://myclassnavigator.github.io/)
+
+<sub>MyClassNavigator is an independent project and is not officially affiliated with or endorsed by the University of North Georgia.</sub>
+
+<sub>Copyright (c) 2026 Vy Do. All rights reserved with respect to original founder-owned materials.</sub>
+
+</div>

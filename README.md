@@ -22,7 +22,6 @@ MyClassNavigator simplifies the research behind course registration. The goal is
 
 - **Simplicity is our competitive edge.** Reduce information overload instead of adding features for their own sake.
 - **Navigator Pins are our signature differentiator.** Pin professors while researching courses and compare their available information in one place without losing course context. Keep this temporary comparison experience simple and distinct from saved My Navigator bookmarks.
-- **Built from the student perspective.** Course registration is a problem we experience ourselves. Student feedback and real registration decisions guide what we build, what we simplify, and what we leave out.
 
 ## Two perspectives. One informed decision.
 

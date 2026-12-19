@@ -9,7 +9,7 @@
       (() => {
         const requested = `${window.location.pathname}${window.location.search}`;
         const route = requested === '/404.html' ? '/' : requested;
-        const target = `/?__route=${encodeURIComponent(route)}&__v=0.3.3`;
+        const target = `/?__route=${encodeURIComponent(route)}&__v=0.4.0-dev.1`;
         window.location.replace(target);
       })();
     </script>

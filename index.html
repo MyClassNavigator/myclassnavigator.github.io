@@ -7,15 +7,18 @@
   <meta name="theme-color" content="#F7F7F2" />
   <title>MyClassNavigator</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-  <link rel="stylesheet" href="/styles.css?v=0.3.3">
+  <link rel="stylesheet" href="/styles.css?v=0.4.0-dev.1">
   <script>
     (() => {
       const fallbackRoute = new URLSearchParams(window.location.search).get('__route');
       if (!fallbackRoute) return;
-
-      const target = new URL(fallbackRoute, window.location.origin);
-      const cleanTarget = `${target.pathname}${target.search}${target.hash}`;
-      window.history.replaceState(null, '', cleanTarget || '/');
+      try {
+        const target = new URL(fallbackRoute, window.location.origin);
+        const cleanTarget = `${target.pathname}${target.search}${target.hash}`;
+        window.history.replaceState(null, '', cleanTarget || '/');
+      } catch {
+        window.history.replaceState(null, '', '/');
+      }
     })();
   </script>
 </head>
@@ -178,11 +181,11 @@
             <button class="showcase-step showcase-previous" type="button" data-showcase-direction="-1" aria-label="Show previous product view"><span aria-hidden="true">←</span></button>
             <div class="showcase-track" id="showcaseTrack">
               <article class="showcase-card showcase-card-gpa" data-showcase-card="gpa" data-showcase-position="center" data-showcase-active="true" aria-hidden="false" aria-label="Sample Average GPA and grade distribution">
-                <div class="showcase-gpa-layout"><div class="showcase-gpa-summary"><h3>Average GPA</h3><div class="showcase-gpa-row"><strong data-sample-gpa>3.19</strong><span>/ 4.0</span></div><p class="showcase-outcome-count"><span data-sample-graded>47</span> graded outcomes</p><div class="showcase-rate-strip rate-strip" aria-label="Sample grade rate summaries"><div><span>Pass Rate</span><strong data-sample-pass-rate>95.8%</strong></div><div><span>A Rate</span><strong data-sample-a-rate>45.8%</strong></div><div><span>Withdrawal Rate</span><strong data-sample-withdrawal-rate>2.1%</strong></div></div><a class="showcase-card-link" href="/demo/sample">Open sample profile <span aria-hidden="true">↗</span></a></div><div class="showcase-grade-distribution"><h4>Grade Distribution</h4><div class="showcase-mini-chart vertical-grade-table" id="showcaseMiniGradeChart" aria-label="Fictional sample grade distribution"></div></div></div>
+                <div class="showcase-gpa-layout"><div class="showcase-gpa-summary"><h3>Average GPA</h3><div class="showcase-gpa-row"><strong data-sample-gpa>3.53</strong><span>/ 4.0</span></div><p class="showcase-outcome-count"><span data-sample-graded>19</span> graded outcomes</p><div class="showcase-rate-strip rate-strip" aria-label="Sample grade rate summaries"><div><span>Pass Rate</span><strong data-sample-pass-rate>100.0%</strong></div><div><span>A Rate</span><strong data-sample-a-rate>63.2%</strong></div><div><span>Withdrawal Rate</span><strong data-sample-withdrawal-rate>0.0%</strong></div></div><a class="showcase-card-link" href="/demo/sample">Open sample profile <span aria-hidden="true">↗</span></a></div><div class="showcase-grade-distribution"><h4>Grade Distribution</h4><div class="showcase-mini-chart vertical-grade-table" id="showcaseMiniGradeChart" aria-label="Fictional sample grade distribution"></div></div></div>
               </article>
               <article class="showcase-card showcase-card-experience" data-showcase-card="experience" data-showcase-position="right" data-showcase-active="false" inert aria-hidden="true" aria-label="Sample Student Experience and Would Take Again">
                 <h3>Student Experience</h3>
-                <div class="showcase-experience-layout"><div class="showcase-experience-summary"><div class="showcase-experience-score"><div class="experience-score"><span data-sample-quality>4.4</span> <small>/ 5</small></div><strong class="experience-summary-label">Overall Teaching Quality</strong><p class="experience-response-count">Based on <span data-sample-response-count>12</span> sample ratings</p></div><div id="showcaseExperienceMetricStack" class="showcase-experience-metric-stack"></div></div><div class="showcase-experience-distribution rating-distribution"><h4>Rating Distribution</h4><div class="showcase-rating-list" id="showcaseSampleRatingList" aria-label="Sample fictional rating distribution on a five-point scale"></div></div></div>
+                <div class="showcase-experience-layout"><div class="showcase-experience-summary"><div class="showcase-experience-score"><div class="experience-score"><span data-sample-quality>4.8</span> <small>/ 5</small></div><strong class="experience-summary-label">Overall Teaching Quality</strong><p class="experience-response-count">Based on <span data-sample-response-count>4</span> sample ratings</p></div><div id="showcaseExperienceMetricStack" class="showcase-experience-metric-stack"></div></div><div class="showcase-experience-distribution rating-distribution"><h4>Rating Distribution</h4><div class="showcase-rating-list" id="showcaseSampleRatingList" aria-label="Sample fictional rating distribution on a five-point scale"></div></div></div>
                 <a class="showcase-card-link" href="/demo/sample">See the context <span aria-hidden="true">↗</span></a>
               </article>
               <article class="showcase-card showcase-card-navigator" data-showcase-card="navigator" data-showcase-position="far" data-showcase-active="false" inert aria-hidden="true" aria-label="Navigator Pins product preview">
@@ -238,8 +241,8 @@
       <section class="about-section about-product-story about-showcase about-scroll-stage reveal" id="perspectives" data-about-stage="product">
         <div class="about-product-surface"><div class="product-story-intro"><div class="product-perspective-intros"><p>What are other students saying?</p><p>What are the numbers saying?</p></div><h2>Two perspectives.<br><span>One informed decision.</span></h2><p>See the experience. Understand the outcome. Decide what matters to you.</p><button class="about-text-link about-info-trigger" type="button" data-about-info="two-perspectives">Understand the two perspectives <span aria-hidden="true">+</span></button></div>
         <div class="about-product-stage"><div class="about-product-sticky"><div class="about-product-window"><div class="about-product-window-chrome"><span class="window-dot"></span><span class="window-dot"></span><span class="window-dot"></span><strong>MyClassNavigator</strong></div><div class="about-product-tabs" id="aboutProductControls" role="tablist" aria-label="Choose product perspective"><button id="aboutProductViewExperienceTab" type="button" role="tab" aria-selected="true" aria-controls="aboutProductViewExperience" data-about-product-view="experience">Student Experience</button><button id="aboutProductViewGpaTab" type="button" role="tab" aria-selected="false" aria-controls="aboutProductViewGpa" data-about-product-view="gpa">Average GPA</button></div><div class="product-preview-grid" data-about-product-grid>
-            <article class="product-preview product-preview-journey is-active" id="aboutProductViewExperience" data-about-product-panel="experience" role="tabpanel" aria-labelledby="aboutProductViewExperienceTab"><div class="about-preview-layout about-experience-layout"><div class="about-preview-summary"><div class="showcase-stat journey-stat"><span>Overall Teaching Quality</span><strong><span data-sample-quality>4.4</span> <small>/ 5</small></strong><em>Based on <span data-sample-response-count>12</span> sample ratings</em></div><div id="aboutExperienceMetricStack" class="about-preview-metric-stack"></div></div><div class="about-preview-distribution"><h4>Rating Distribution</h4><div class="showcase-rating-list" id="aboutSampleRatingList" aria-label="Illustrative fictional rating distribution"></div><p class="about-note">Total sample responses: <span data-sample-response-count>12</span></p></div></div></article>
-            <article class="product-preview product-preview-outcome" id="aboutProductViewGpa" data-about-product-panel="gpa" role="tabpanel" aria-labelledby="aboutProductViewGpaTab" aria-hidden="true" inert><div class="about-preview-layout about-gpa-layout"><div class="about-preview-summary"><div class="showcase-stat"><span>Average GPA</span><strong><span data-sample-gpa>3.19</span> <small>/ 4.0</small></strong><em><span data-sample-graded>47</span> graded outcomes</em></div><div class="showcase-rate-row"><div><span>A Rate</span><strong data-sample-a-rate>45.8%</strong></div><div><span>Withdrawal Rate</span><strong data-sample-withdrawal-rate>2.1%</strong></div></div></div><div class="about-preview-distribution"><h4>Grade Distribution</h4><div class="showcase-grade-chart" id="aboutSampleGradeChart" role="img" aria-label="Illustrative fictional grade distribution"></div></div></div></article>
+            <article class="product-preview product-preview-journey is-active" id="aboutProductViewExperience" data-about-product-panel="experience" role="tabpanel" aria-labelledby="aboutProductViewExperienceTab"><div class="about-preview-layout about-experience-layout"><div class="about-preview-summary"><div class="showcase-stat journey-stat"><span>Overall Teaching Quality</span><strong><span data-sample-quality>4.8</span> <small>/ 5</small></strong><em>Based on <span data-sample-response-count>4</span> sample ratings</em></div><div id="aboutExperienceMetricStack" class="about-preview-metric-stack"></div></div><div class="about-preview-distribution"><h4>Rating Distribution</h4><div class="showcase-rating-list" id="aboutSampleRatingList" aria-label="Illustrative fictional rating distribution"></div><p class="about-note">Total sample responses: <span data-sample-response-count>4</span></p></div></div></article>
+            <article class="product-preview product-preview-outcome" id="aboutProductViewGpa" data-about-product-panel="gpa" role="tabpanel" aria-labelledby="aboutProductViewGpaTab" aria-hidden="true" inert><div class="about-preview-layout about-gpa-layout"><div class="about-preview-summary"><div class="showcase-stat"><span>Average GPA</span><strong><span data-sample-gpa>3.53</span> <small>/ 4.0</small></strong><em><span data-sample-graded>19</span> graded outcomes</em></div><div class="showcase-rate-row"><div><span>A Rate</span><strong data-sample-a-rate>63.2%</strong></div><div><span>Withdrawal Rate</span><strong data-sample-withdrawal-rate>0.0%</strong></div></div></div><div class="about-preview-distribution"><h4>Grade Distribution</h4><div class="showcase-grade-chart" id="aboutSampleGradeChart" role="img" aria-label="Illustrative fictional grade distribution"></div></div></div></article>
           </div></div><div class="showcase-closing"><p data-product-conclusion="outcome">The grade is the <span class="showcase-outcome-word">outcome.</span></p><p data-product-conclusion="journey">The experience is the <span class="showcase-journey-word">journey.</span></p><strong data-product-conclusion="choice">What matters most is up to you.</strong></div></div></div>
         <p class="showcase-disclosure">Fictional sample data · not a live course or professor record. <a class="about-sample-link" href="/demo/sample">Open sample profile <span aria-hidden="true">↗</span></a></p></div>
       </section>
@@ -391,6 +394,15 @@
       </div>
       <section class="professor-dashboard" aria-labelledby="professor-dashboard-title">
         <h2 id="professor-dashboard-title" class="sr-only">Professor Overview</h2>
+        <div class="professor-course-context" aria-live="polite">
+          <strong tabindex="-1" id="professorSelectedCourseCode">All Courses</strong>
+          <span id="professorScopeDescription">Professor-wide information</span>
+          <button type="button" class="view-button" id="professorScopeReset" hidden>All Courses</button>
+          <span id="professorSelectedCourseTitle"></span>
+          <span id="professorSelectedCourseDepartment" hidden></span>
+          <span id="professorSelectedCourseTerms" hidden></span>
+          <a id="professorAllInstructors" hidden>All Instructors</a>
+        </div>
         <div class="tablist professor-tabs" role="tablist" aria-label="Professor profile tabs"><button class="tab" type="button" role="tab" id="professor-tab-experience" aria-controls="professor-panel-experience" aria-selected="true" tabindex="0">Student Experience</button><button class="tab" type="button" role="tab" id="professor-tab-gpa" aria-controls="professor-panel-gpa" aria-selected="false" tabindex="-1">Average GPA</button></div>
         <div class="professor-dashboard-shell">
           <div id="professorCoursePickerAnchor" class="professor-course-picker-anchor">
@@ -404,12 +416,7 @@
               <div class="professor-mobile-records" aria-label="Teaching records"></div>
               <button type="button" class="professor-course-more" id="professorShowAllCourses" hidden>Show All Courses</button>
             </section>
-            <div class="professor-course-context" aria-live="polite">
-              <strong id="professorSelectedCourseCode">All Courses</strong>
-              <span id="professorSelectedCourseTitle"></span>
-              <span id="professorSelectedCourseDepartment" hidden></span>
-              <span id="professorSelectedCourseTerms" hidden></span>
-            </div>
+
           </div>
           </div>
           <div id="demoProfessorCoursePickerHost" class="professor-course-picker-host" hidden></div>
@@ -450,13 +457,11 @@
           </div>
           <div class="search-results" id="demoSearchResults" role="listbox" aria-label="Demo search suggestions" hidden></div>
         </form>
+        <div id="demoSubmittedResults" class="discovery-result-options" hidden></div>
         <div class="demo-suggested-searches" aria-label="Suggested searches">
           <span>Try exploring</span>
           <button type="button" data-demo-suggestion="ENTR 3010" data-demo-suggestion-mode="courses">ENTR 3010</button>
           <button type="button" data-demo-suggestion="Doc Compass" data-demo-suggestion-mode="professors">Doc Compass</button>
-          <button type="button" data-demo-suggestion="Alex Maple" data-demo-suggestion-mode="professors">Alex Maple</button>
-          <button type="button" data-demo-suggestion="Jamie Blue" data-demo-suggestion-mode="professors">Jamie Blue</button>
-          <button type="button" data-demo-suggestion="Doc Champagne" data-demo-suggestion-mode="professors">Doc Champagne</button>
         </div>
       </section>
       <div class="demo-overview course-identity demo-course-identity" id="demoCourseIdentity" data-demo-course-code="ENTR 3010" aria-label="Sample course identity"></div>
@@ -467,24 +472,24 @@
       <section class="demo-panel" id="demo-panel-gpa" role="tabpanel" aria-labelledby="demo-tab-gpa" tabindex="0">
         <div class="gpa-grid">
           <section class="gpa-summary">
-            <div class="profile-primary-metric" aria-label="Average GPA 3.19 out of 4.0; 6 sections tracked">
-              <div class="profile-metric-score"><span class="profile-metric-number" data-sample-gpa>3.19</span><span class="profile-metric-scale">/ 4.0</span></div>
-              <div class="profile-metric-context"><span class="profile-metric-label">Average GPA</span><span class="profile-metric-coverage"><span data-sample-sections>6</span> sections tracked</span></div>
+            <div class="profile-primary-metric" aria-label="Average GPA 3.53 out of 4.0; 2 sections tracked">
+              <div class="profile-metric-score"><span class="profile-metric-number" data-sample-gpa>3.53</span><span class="profile-metric-scale">/ 4.0</span></div>
+              <div class="profile-metric-context"><span class="profile-metric-label">Average GPA</span><span class="profile-metric-coverage"><span data-sample-sections>2</span> sections tracked</span></div>
             </div>
             <div class="compact-stats profile-coverage" aria-label="Sample academic coverage">
-              <div class="coverage-card"><strong data-sample-sections>6</strong><span>Sections</span></div>
-              <div class="coverage-card"><strong data-sample-professors>3</strong><span>Professors</span></div>
+              <div class="coverage-card"><strong data-sample-sections>2</strong><span>Sections</span></div>
+              <div class="coverage-card"><strong data-sample-professors>1</strong><span>Professors</span></div>
               <div class="coverage-card"><strong data-sample-semesters>2</strong><span>Semesters</span></div>
             </div>
           </section>
           <article class="card distribution-card">
             <div class="card-header"><h2 class="card-title">Grade Distribution</h2></div>
             <div class="grade-table vertical-grade-table" id="demoSampleGradeChart" aria-label="Sample fictional grade distribution"></div>
-            <p class="gpa-note">Fictional demonstration data · <span data-sample-outcomes>48</span> reported outcomes.</p>
+            <p class="gpa-note">Fictional demonstration data · <span data-sample-outcomes>19</span> reported outcomes.</p>
             <div class="rate-strip" aria-label="Sample grade rate summaries">
-              <div><span>Pass Rate</span><strong data-sample-pass-rate>95.8%</strong></div>
-              <div><span>A Rate</span><strong data-sample-a-rate>45.8%</strong></div>
-              <div><span>Withdrawal Rate</span><strong data-sample-withdrawal-rate>2.1%</strong></div>
+              <div><span>Pass Rate</span><strong data-sample-pass-rate>100.0%</strong></div>
+              <div><span>A Rate</span><strong data-sample-a-rate>63.2%</strong></div>
+              <div><span>Withdrawal Rate</span><strong data-sample-withdrawal-rate>0.0%</strong></div>
             </div>
             <details class="data-details demo-grade-details"><summary>Data Details</summary><p>Pass Rate uses A–D outcomes divided by all reported outcomes. A Rate uses A outcomes divided by all reported outcomes. Withdrawal Rate uses W outcomes divided by all reported outcomes. Average GPA excludes W.</p></details>
           </article>
@@ -493,16 +498,20 @@
       </section>
       <section class="demo-panel active" id="demo-panel-experience" role="tabpanel" aria-labelledby="demo-tab-experience" tabindex="0">
         <div class="experience-summary" aria-label="Sample Student Experience Summary">
-          <article class="experience-score-card"><div class="profile-primary-metric" aria-label="Quality 4.4 out of 5; 12 student ratings"><span class="sr-only">Based on 12 sample ratings</span><div class="profile-metric-score"><span class="profile-metric-number"><span data-sample-quality>4.4</span></span><span class="profile-metric-scale">/ 5</span></div><div class="profile-metric-context"><span class="profile-metric-label">Quality</span><span class="profile-metric-coverage"><span data-sample-response-count>12</span> student ratings</span></div></div><div class="experience-metric-list" aria-label="Sample student experience metrics"><div class="experience-metric"><div class="experience-metric-head"><span>Teaching Quality</span><strong><span data-sample-quality>4.4</span> / 5</strong></div><div class="metric-progress" data-sample-quality-progress role="img" aria-label="Teaching Quality 4.4 out of 5"><span style="width:88%"></span></div></div><div class="experience-metric"><div class="experience-metric-head"><span>Would Take Again</span><strong data-sample-take-again>83%</strong></div><div class="metric-progress" data-sample-take-again-progress role="img" aria-label="Would Take Again 83 percent"><span style="width:83%"></span></div></div><div class="experience-metric"><div class="experience-metric-head"><span>Difficulty</span><strong><span data-sample-difficulty>2.8</span> / 5</strong></div><div class="difficulty-scale" id="demoSampleDifficultyScale" role="img" aria-label="Course difficulty 2.8 out of 5"></div></div></div></article>
-          <article class="rating-distribution"><h3 class="card-title">Rating Distribution</h3><div class="rating-bars" id="demoSampleRatingList" aria-label="Sample fictional rating distribution on a five-point scale"></div><p class="about-note">Total Response Count: <span data-sample-response-count>12</span> · Fictional demonstration data.</p></article>
+          <article class="experience-score-card"><div class="profile-primary-metric" aria-label="Quality 4.8 out of 5; 4 student ratings"><span class="sr-only">Based on 4 sample ratings</span><div class="profile-metric-score"><span class="profile-metric-number"><span data-sample-quality>4.8</span></span><span class="profile-metric-scale">/ 5</span></div><div class="profile-metric-context"><span class="profile-metric-label">Quality</span><span class="profile-metric-coverage"><span data-sample-response-count>4</span> student ratings</span></div></div><div class="experience-metric-list" aria-label="Sample student experience metrics"><div class="experience-metric"><div class="experience-metric-head"><span>Teaching Quality</span><strong><span data-sample-quality>4.8</span> / 5</strong></div><div class="metric-progress" data-sample-quality-progress role="img" aria-label="Teaching Quality 4.8 out of 5"><span style="width:95%"></span></div></div><div class="experience-metric"><div class="experience-metric-head"><span>Would Take Again</span><strong data-sample-take-again>100%</strong></div><div class="metric-progress" data-sample-take-again-progress role="img" aria-label="Would Take Again 100 percent"><span style="width:100%"></span></div></div><div class="experience-metric"><div class="experience-metric-head"><span>Difficulty</span><strong><span data-sample-difficulty>2.4</span> / 5</strong></div><div class="difficulty-scale" id="demoSampleDifficultyScale" role="img" aria-label="Course difficulty 2.4 out of 5"></div></div></div></article>
+          <article class="rating-distribution"><h3 class="card-title">Rating Distribution</h3><div class="rating-bars" id="demoSampleRatingList" aria-label="Sample fictional rating distribution on a five-point scale"></div><p class="about-note">Total Response Count: <span data-sample-response-count>4</span> · Fictional demonstration data.</p></article>
         </div>
         <div class="reviews-panel">
-          <div class="review-section-head"><h2 class="card-title">Student Reviews</h2><details class="review-data-details"><summary>Data Details</summary><p>Fictional demonstration content only. It is not verified institutional feedback.</p></details></div>
+          <div class="review-section-head"><h2 class="card-title">Student Reviews</h2><div class="review-section-actions"><details class="review-data-details"><summary>Data Details</summary><p>Fictional demonstration content only. It is not verified institutional feedback.</p></details><button type="button" class="share-button" id="demoShareExperienceButton" data-review-open>Share Your Experience</button></div></div>
+          <div class="feedback-controls demo-review-controls" aria-label="Sample review demonstration controls">
+            <span class="source-note" id="demoReviewStatus" role="status" aria-live="polite">Temporary demonstration reviews are local to this visit and visible only for testing.</span>
+            <span class="demo-review-buttons"><button type="button" class="view-button" id="demoResetReviewsButton">Reset simulated reviews</button></span>
+          </div>
           <article class="review-card student-review-card sample-review-card">
             <header class="student-review-header">
               <div class="student-review-course">
                 <div class="student-review-course-line"><strong class="student-review-code">ENTR 3010</strong><span class="student-review-title">Creativity, Innovation &amp; Entrepreneurial Mindset</span></div>
-                <p class="student-review-context">Jordan Sample · Fictional Instructor · Sample Spring 2026</p>
+                <p class="student-review-context">Doc Compass · Fictional Instructor · Sample Spring 2026</p>
               </div>
               <time class="student-review-date" datetime="2026-04-18">Apr 18, 2026</time>
             </header>
@@ -513,7 +522,7 @@
               <div class="student-review-metric"><span class="student-review-label">Self-Reported Grade</span><strong class="student-review-value" style="color:var(--rating-yellow-green)">B</strong></div>
             </div>
             <div class="student-review-content">
-              <p class="student-review-text">“Sample data: Weekly milestones made the workload predictable. The instructor used practical examples, and attendance expectations were clear from the start.”</p>
+              <p class="student-review-text">“Illustrative review, not included in the ratings: Weekly milestones made the workload predictable. The instructor used practical examples, and attendance expectations were clear from the start.”</p>
               <div class="student-review-tags" aria-label="Review categories"><span class="student-review-tag">Workload</span><span class="student-review-tag">Teaching style</span><span class="student-review-tag">Attendance</span></div>
             </div>
             <footer class="student-review-footer">
@@ -528,10 +537,51 @@
               <p class="student-review-disclosure">Fictional review for demonstration purposes.</p>
             </footer>
           </article>
+          <div id="demoReviewListMount"></div>
         </div>
       </section>
       <div class="disclosure-footer">Fictional prototype content · Do not interpret as official UNG course, grade, professor, or review information.</div>
     </main>
+    <main id="policyPage" class="policy-page" hidden>
+      <article id="policy-terms" hidden>
+        <h1>Terms of Use</h1>
+        <p>MyClassNavigator is an independent, student-built beta. It is not affiliated with or endorsed by the University of North Georgia (UNG).</p>
+        <h2>Planning your semester</h2>
+        <p>Use Navigator for context, not as a registration service. Historical records do not predict your grades, who will teach a course, or whether a seat will be available. Confirm requirements and registration details through official university channels.</p>
+        <h2>Reviews and original work</h2>
+        <p>Student reviews express individual experiences and opinions. Demonstration reviews are fictional. Do not impersonate or harass others or share another person’s private information.</p>
+        <p>The creators retain rights in their original design, writing, and software. University names, catalog materials, and other third-party works remain the property of their respective owners. Access does not grant permission to redistribute restricted records. For general support or questions about these terms, email <a href="mailto:noctivehq@gmail.com">noctivehq@gmail.com</a>.</p>
+        <h2>Beta limitations</h2>
+        <p>The beta is provided as available. To the extent permitted by law, the creators do not warrant that it is complete, accurate, or uninterrupted and are not liable for indirect losses from reliance on it. Nothing here excludes rights or liabilities that applicable law does not allow us to limit.</p>
+      </article>
+      <article id="policy-privacy" hidden>
+        <h1>Privacy Policy</h1>
+        <h2>What stays in your browser</h2>
+        <p>My Navigator bookmarks and recent views use this browser’s local storage. Clearing this site’s browser data removes them. Navigator Pins and fictional review entries stay in memory and reset on reload. The public beta does not submit demo feedback, moods, ratings, or self-reported grades to a review server.</p>
+        <h2>What leaves your device</h2>
+        <p>Your browser requests pages, assets, and data from the host. A URL can contain a course, professor, search, or filter, so opening or sharing it can disclose those details. The public frontend has no application analytics tracker or advertising script. Visits are not anonymous: <a href="https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages">GitHub Pages logs visitor IP addresses for security</a>.</p>
+        <p>Following external links or choosing a share destination sends information to that service under its own policies. See the <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub Privacy Statement</a> for hosting practices, or email <a href="mailto:noctivehq@gmail.com">noctivehq@gmail.com</a> with privacy concerns.</p>
+      </article>
+      <article id="policy-data-transparency" hidden>
+        <h1>Data Transparency</h1>
+        <h2>Catalog details and teaching assignments</h2>
+        <p>The beta includes a limited subset of course information from the university catalog, not a live schedule. Historical teaching assignments are withheld pending confirmation of redistribution permissions. A missing record does not mean a course was never offered.</p>
+        <h2>Grades and student experiences</h2>
+        <p>No verified grade distributions are included in the public beta. An unavailable official GPA is N/A, not zero. A self-reported grade is optional, unverified, and never contributes to official GPA. Student opinions are not university evaluations.</p>
+        <h2>Reading the Sample Profile</h2>
+        <p>The sample instructors, review cards, ratings, and grade charts illustrate how Navigator works. They are fictional, not official university records or evidence about an actual professor. Verify registration information in the current university catalog and registration portal. Send academic data corrections to <a href="mailto:noctivehq@gmail.com">noctivehq@gmail.com</a>.</p>
+      </article>
+      <article id="policy-contact" hidden>
+        <h1>Contact</h1>
+        <h2>Report a correction or content concern</h2>
+        <p>For inaccurate information, a privacy concern, or inappropriate content, identify the page and item, explain the concern, and describe the correction or removal you want. For catalog corrections, a link to an official public source is helpful.</p>
+        <p>Email <a href="mailto:noctivehq@gmail.com">noctivehq@gmail.com</a> for general support, academic data corrections, privacy concerns, or reports of inappropriate reviews. Include only what is needed to identify the issue; do not send transcripts, student IDs, or sensitive personal records.</p>
+      </article>
+    </main>
+    <footer class="policy-footer"><nav aria-label="Policies and contact">
+      <a href="/terms">Terms of Use</a><a href="/privacy">Privacy Policy</a>
+      <a href="/data-transparency">Data Transparency</a><a href="/contact">Contact</a>
+    </nav></footer>
   </div>
 
   <div class="modal" id="reviewModal" aria-hidden="true">
@@ -565,6 +615,7 @@
             </select>
           </label>
         </div>
+        <fieldset class="review-mood-field"><legend>How did you feel about this class? <small>Optional</small></legend><input type="hidden" id="reviewMood"><div id="reviewMoodOptions"></div><span id="moodNotice" role="status" class="sr-only"></span></fieldset>
         <div class="rating-grid">
           <fieldset class="rating-question" data-rating-group="quality">
             <legend>How was the teaching?</legend>
@@ -635,7 +686,7 @@
         </fieldset>
         <label class="review-comment-question">
           What should another student know?
-          <textarea id="reviewText" maxlength="1000" placeholder="Share feedback about workload, assignments, teaching methods, and classroom expectations." required></textarea>
+          <textarea id="reviewText" maxlength="1000" placeholder="Share feedback about workload, assignments, teaching methods, and classroom expectations."></textarea>
         </label>
         <label class="review-enrollment-declaration"><input type="checkbox" id="reviewEnrollmentDeclaration" required /> <span>I confirm that I was enrolled in this course with the selected instructor during the specified semester.</span></label>
         <p class="review-enrollment-disclosure">This is a self-attested declaration only. It does not verify enrollment or create a verification badge.</p>
@@ -682,6 +733,6 @@
   </aside>
 
 
-  <script src="/app.js?v=0.3.3"></script>
+  <script src="/app.js?v=0.4.0-dev.1"></script>
 </body>
 </html>

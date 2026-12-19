@@ -4,6 +4,37 @@
 // runtime data absolute so canonicalizing a 404 fallback route cannot retarget
 // fetches to /course/data or /demo/data.
 const DATA_ROOT = '/data/';
+function isLoopbackHostname(hostname) {
+  const normalized = String(hostname || '').replace(/^\[|\]$/g, '').toLocaleLowerCase();
+  return normalized === 'localhost' || normalized === '127.0.0.1' || normalized === '::1';
+}
+
+const FRONTEND_API_CONFIG = (() => {
+  const configured = globalThis.MCN_API_CONFIG;
+  if (!configured || configured.enabled !== true || typeof configured.token !== 'string' || !configured.token.trim()) {
+    return Object.freeze({ enabled: false, baseUrl: '', token: '', localAuth: false, userId: '' });
+  }
+  const pageOrigin = typeof globalThis.location?.origin === 'string' ? globalThis.location.origin : '';
+  const pageHostname = typeof globalThis.location?.hostname === 'string' ? globalThis.location.hostname : '';
+  let apiUrl;
+  try {
+    apiUrl = new URL(typeof configured.baseUrl === 'string' && configured.baseUrl.trim() ? configured.baseUrl : pageOrigin, pageOrigin || 'http://127.0.0.1');
+  } catch {
+    return Object.freeze({ enabled: false, baseUrl: '', token: '', localAuth: false, userId: '' });
+  }
+  // The bearer token is a local development credential. A stale injected config
+  // must never cause it to leave a loopback page for a non-loopback API host.
+  if (apiUrl.origin !== pageOrigin || !isLoopbackHostname(pageHostname) || !isLoopbackHostname(apiUrl.hostname) || !['http:', 'https:'].includes(apiUrl.protocol)) {
+    return Object.freeze({ enabled: false, baseUrl: '', token: '', localAuth: false, userId: '' });
+  }
+  return Object.freeze({
+    enabled: true,
+    baseUrl: apiUrl.origin.replace(/\/$/, ''),
+    token: configured.token,
+    localAuth: configured.localAuth === true,
+    userId: typeof configured.userId === 'string' ? configured.userId : ''
+  });
+})();
 const CATALOG_INDEX_URL = 'https://catalog.ung.edu/content.php?catoid=42&navoid=1628';
 const SEARCH_PLACEHOLDERS = Object.freeze({
   courses: 'Search by Course Code or Title',
@@ -215,9 +246,9 @@ function applyProductConfig() {
   renderHomeShowcase();
 }
 const PROFESSOR_SEARCH_ALIASES = new Map([
-  ['Doc Champagne', 'Champagne, Matthew V'],
-  ['Matthew Champagne', 'Champagne, Matthew V'],
-  ['Champagne, Matthew V', 'Champagne, Matthew V']
+  ['Doc Compass', 'Doc Compass'],
+  ['Doc Compass', 'Doc Compass'],
+  ['Doc Compass', 'Doc Compass']
 ]);
 const DATA_SCOPE = Object.freeze({ ACTUAL: 'actual', DEMO: 'demo' });
 const DISCOVERY_STAGE = Object.freeze({
@@ -239,7 +270,7 @@ const DISCOVERY_COPY = Object.freeze({
     label: 'Search by Professor',
     headline: 'Who are you looking for?',
     placeholder: 'Search a professor name...',
-    suggestion: 'Doc Champagne'
+    suggestion: 'Doc Compass'
   })
 });
 const discoveryState = {
@@ -249,6 +280,7 @@ const discoveryState = {
   stage: DISCOVERY_STAGE.INTRO,
   query: '',
   results: [],
+  visibleResultLimit: 8,
   activeResultIndex: -1,
   professorName: null,
   courseCode: null,
@@ -285,24 +317,30 @@ const REVIEW_DIFFICULTY_SCALE = Object.freeze([
 ]);
 const REVIEW_GRADE_COLORS = Object.freeze({ ...GRADE_COLORS });
 const GRADE_ORDER = ['A', 'B', 'C', 'D', 'F', 'W'];
-// One source of truth for every fictional grade visual. These values never mix
-// with loaded academic records or locally saved Navigator items.
+// One source of truth for the retained fictional Doc Compass demonstration.
+// These values never mix with loaded academic records or locally saved Navigator items.
 const SAMPLE_PROFILE = Object.freeze({
-  grades: Object.freeze({ A: 22, B: 15, C: 8, D: 1, F: 1, W: 1 }),
+  grades: Object.freeze({ A: 12, B: 5, C: 2, D: 0, F: 0, W: 0 }),
   experience: Object.freeze({
-    quality: 4.4,
-    difficulty: 2.8,
-    wouldTakeAgainYes: 10,
-    responseCount: 12,
-    ratings: Object.freeze({ 5: 7, 4: 3, 3: 2, 2: 0, 1: 0 })
+    quality: 4.75,
+    difficulty: 2.4,
+    wouldTakeAgainYes: 4,
+    responseCount: 4,
+    ratings: Object.freeze({ 5: 3, 4: 1, 3: 0, 2: 0, 1: 0 })
   })
 });
 const DEMO_COURSE_CODE = 'ENTR 3010';
 const DEMO_INSTRUCTORS = Object.freeze([
-  Object.freeze({ id: 'demo-doc', name: 'Doc Compass', grades: Object.freeze({ A: 12, B: 5, C: 2, D: 0, F: 0, W: 0 }), sections: 2, terms: Object.freeze(['Fall 2025', 'Spring 2026']), experience: Object.freeze({ ratings: Object.freeze({ 5: 3, 4: 1, 3: 0, 2: 0, 1: 0 }), difficulty: 2.4, wouldTakeAgainYes: 4 }) }),
-  Object.freeze({ id: 'demo-alex', name: 'Alex Maple', grades: Object.freeze({ A: 7, B: 6, C: 3, D: 1, F: 0, W: 1 }), sections: 2, terms: Object.freeze(['Fall 2025', 'Spring 2026']), experience: Object.freeze({ ratings: Object.freeze({ 5: 1, 4: 2, 3: 1, 2: 0, 1: 0 }), difficulty: 3.1, wouldTakeAgainYes: 3 }) }),
-  Object.freeze({ id: 'demo-jamie', name: 'Jamie Blue', grades: Object.freeze({ A: 3, B: 4, C: 3, D: 0, F: 1, W: 0 }), sections: 2, terms: Object.freeze(['Fall 2025', 'Spring 2026']), experience: Object.freeze({ ratings: Object.freeze({ 5: 1, 4: 0, 3: 2, 2: 0, 1: 1 }), difficulty: 2.7, wouldTakeAgainYes: 2 }) })
+  Object.freeze({ id: 'demo-doc', name: 'Doc Compass', grades: SAMPLE_PROFILE.grades, sections: 2, terms: Object.freeze(['Fall 2025', 'Spring 2026']), experience: SAMPLE_PROFILE.experience })
 ]);
+const DEMO_INSTRUCTORS_TOTALS = Object.freeze({
+  ratings: Object.freeze(Object.fromEntries(EXPERIENCE_RATING_SCALE.map(({ value }) => [
+    value,
+    DEMO_INSTRUCTORS.reduce((total, instructor) => total + Number(instructor.experience.ratings[value] || 0), 0)
+  ]))),
+  responseCount: DEMO_INSTRUCTORS.reduce((total, instructor) => total + Object.values(instructor.experience.ratings).reduce((sum, count) => sum + Number(count || 0), 0), 0),
+  wouldTakeAgainYes: DEMO_INSTRUCTORS.reduce((total, instructor) => total + Number(instructor.experience.wouldTakeAgainYes || 0), 0)
+});
 const GRADE_POPULATIONS = Object.freeze({
   ung_students_only: 'UNG students only',
   shared_ecore_all_institutions: 'Shared eCore · all participating institutions'
@@ -437,12 +475,9 @@ function renderQuickSearchResults() {
     const type = result.type === 'course' ? 'course' : 'professor';
     const id = result.type === 'course' ? result.course.course_code : result.professor.name;
     const pinned = pinState.items.some(item => item.type === 'professor' && item.professorName === id);
-    return `<div class="quick-search-result${isActive ? ' is-active' : ''}" role="option" aria-selected="${String(isActive)}">
+    return `<div class="quick-search-result${isActive ? ' is-active' : ''}" role="option" tabindex="0" aria-selected="${String(isActive)}" data-quick-search-open="${index}">
       <span class="quick-search-result-copy"><strong>${escapeHtml(label)}</strong><small>${type === 'course' ? 'Course profile' : 'Professor profile'}</small></span>
-      <span class="quick-search-result-actions">
-        <button type="button" class="quick-search-open" data-quick-search-open="${index}">Open</button>
-        ${type === 'professor' ? `<button type="button" class="quick-search-pin${pinned ? ' is-pinned' : ''}" data-quick-search-pin="${index}" aria-pressed="${String(pinned)}">${pinned ? 'Pinned' : 'Pin'}</button>` : ''}
-      </span>
+      ${type === 'professor' ? `<span class="quick-search-result-actions"><button type="button" class="quick-search-pin${pinned ? ' is-pinned' : ''}" data-quick-search-pin="${index}" aria-pressed="${String(pinned)}">${pinned ? 'Pinned' : 'Pin'}</button></span>` : ''}
     </div>`;
   }).join('');
 }
@@ -468,7 +503,14 @@ function openQuickSearchResult(index) {
 }
 
 function handleQuickSearchKeydown(event) {
-  if (!navPopoverContent?.contains(event.target) || event.target.id !== 'quickSearchInput') return;
+  if (!navPopoverContent?.contains(event.target)) return;
+  const quickResult = event.target.closest('[data-quick-search-open]');
+  if (quickResult && !event.target.closest('[data-quick-search-pin]') && (event.key === 'Enter' || event.key === ' ')) {
+    event.preventDefault();
+    openQuickSearchResult(quickResult.dataset.quickSearchOpen);
+    return;
+  }
+  if (event.target.id !== 'quickSearchInput') return;
   if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
     event.preventDefault();
     const direction = event.key === 'ArrowDown' ? 1 : -1;
@@ -494,7 +536,7 @@ function moveTopNavPill(link) {
 function syncTopNavigation() {
   if (!topNavLinks.length) return;
   const { path, params } = parseHash();
-  const route = path === 'about' || path === 'perspectives'
+  const route = path === 'about' || path === 'perspectives' || path === 'journal'
     ? (params.get('section') === 'journal' ? 'journal' : 'about')
     : 'explore';
   const active = topNavLinks.find(link => link.dataset.navRoute === route) || topNavLinks[0];
@@ -763,13 +805,6 @@ navPopoverContent?.addEventListener('click', event => {
     navPopoverContent.querySelector('#quickSearchInput')?.focus();
     return;
   }
-  const quickOpen = event.target.closest('[data-quick-search-open]');
-  if (quickOpen) {
-    event.preventDefault();
-    event.stopPropagation();
-    openQuickSearchResult(quickOpen.dataset.quickSearchOpen);
-    return;
-  }
   const quickPin = event.target.closest('[data-quick-search-pin]');
   if (quickPin) {
     event.preventDefault();
@@ -800,6 +835,13 @@ navPopoverContent?.addEventListener('click', event => {
         navPopoverContent.querySelector('#navPopoverTitle') || navigatorTrigger;
       nextButton?.focus();
     });
+    return;
+  }
+  const quickOpen = event.target.closest('[data-quick-search-open]');
+  if (quickOpen) {
+    event.preventDefault();
+    event.stopPropagation();
+    openQuickSearchResult(quickOpen.dataset.quickSearchOpen);
     return;
   }
   const searchAction = event.target.closest('[data-nav-search-mode]');
@@ -849,12 +891,15 @@ document.addEventListener('click', event => {
     event.stopPropagation();
     const professorName = pinButton.dataset.pinProfessor || state.currentProfessor?.name;
     if (!professorName) return;
+    const profileContext = !pinButton.dataset.pinCourse && professorName === state.currentProfessor?.name
+      ? currentProfessorPinContext()
+      : null;
     toggleNavigatorPin({
       type: 'professor',
       professorName,
-      courseCode: pinButton.dataset.pinCourse || state.professorSelectedCourse || '',
-      term: pinButton.dataset.pinTerm || state.selectedTerm || 'all',
-      population: pinButton.dataset.pinPopulation || state.selectedPopulation || ''
+      courseCode: pinButton.dataset.pinCourse || profileContext?.courseCode || '',
+      term: pinButton.dataset.pinTerm || profileContext?.term || 'all',
+      population: pinButton.dataset.pinPopulation || profileContext?.population || ''
     }, pinButton);
     return;
   }
@@ -906,6 +951,10 @@ function syncTabSlider(tablist) {
 const state = {
   dataStatus: 'loading',
   dataError: '',
+  dataSource: 'static',
+  apiSessionToken: '',
+  reviewScopes: new Map(),
+  reviewStatus: '',
   courses: [],
   offerings: [],
   gradeDistributions: [],
@@ -921,6 +970,7 @@ const state = {
   demoProfessorId: null,
   demoSearchMode: 'courses',
   demoSearchQuery: '',
+  demoSearchSubmitted: false,
   demoSearchResults: [],
   demoSearchActiveIndex: -1,
   professorSelectedCourse: '',
@@ -946,13 +996,17 @@ const state = {
   resultsQuery: '',
   activeSuggestions: new WeakMap(),
   localEntries: [],
+  demoEntries: [],
   reviewOpener: null,
+  reviewEditingId: null,
+  reviewDemoMode: false,
   previousBodyOverflow: '',
   modalScrollY: 0,
   modalOpener: null,
   idSequence: 0,
   dataWarnings: [],
   loadRequestId: 0,
+  indexes: null,
   compareCourseCode: '',
   compareSelection: [],
   comparisonPopulation: '',
@@ -1067,11 +1121,13 @@ function recordRecentView(type, id) {
 }
 
 function pruneNavigatorState() {
-  if (state.dataStatus !== 'ready') return;
-  const courseIds = new Set(state.courses.map(course => course.course_code));
-  const professorIds = new Set(state.professors.map(professor => professor.name));
-  const courses = state.navigatorCourses.filter(code => courseIds.has(code));
-  const professors = state.navigatorProfessors.filter(name => professorIds.has(name));
+  if (!hasCompleteAcademicDataset()) return;
+  const courses = state.courses.length
+    ? state.navigatorCourses.filter(code => state.indexes?.coursesByCode?.has(normalizedCourseCode(code)))
+    : state.navigatorCourses;
+  const professors = state.professors.length
+    ? state.navigatorProfessors.filter(name => state.indexes?.professorsByName?.has(name))
+    : state.navigatorProfessors;
   const changed = courses.length !== state.navigatorCourses.length || professors.length !== state.navigatorProfessors.length;
   state.navigatorCourses = courses;
   state.navigatorProfessors = professors;
@@ -1079,15 +1135,32 @@ function pruneNavigatorState() {
 }
 
 function pruneRecentViewState() {
-  if (state.dataStatus !== 'ready') return;
-  const courseIds = new Set(state.courses.map(course => course.course_code));
-  const professorIds = new Set(state.professors.map(professor => professor.name));
-  const courses = state.recentCourses.filter(code => courseIds.has(code)).slice(0, RECENT_VIEW_LIMIT);
-  const professors = state.recentProfessors.filter(name => professorIds.has(name)).slice(0, RECENT_VIEW_LIMIT);
+  if (!hasCompleteAcademicDataset()) return;
+  const courses = (state.courses.length
+    ? state.recentCourses.filter(code => state.indexes?.coursesByCode?.has(normalizedCourseCode(code)))
+    : state.recentCourses).slice(0, RECENT_VIEW_LIMIT);
+  const professors = (state.professors.length
+    ? state.recentProfessors.filter(name => state.indexes?.professorsByName?.has(name))
+    : state.recentProfessors).slice(0, RECENT_VIEW_LIMIT);
   const changed = courses.length !== state.recentCourses.length || professors.length !== state.recentProfessors.length;
   state.recentCourses = courses;
   state.recentProfessors = professors;
   if (changed) persistRecentViewState();
+}
+
+function hasCompleteAcademicDataset() {
+  if (state.dataStatus !== 'ready' || !state.manifest || !state.indexes) return false;
+  const expectedRecords = Number(state.manifest.source_records);
+  const expectedCourses = Number(state.manifest.distinct_course_codes);
+  const expectedProfessors = Number(state.manifest.distinct_instructor_name_strings);
+  const actualCourseCodes = new Set(state.offerings.map(row => normalizedCourseCode(row.course_code)).filter(Boolean)).size;
+  return state.offerings.length > 0 &&
+    state.courses.length > 0 &&
+    state.professors.length > 0 &&
+    (!expectedRecords || state.offerings.length >= expectedRecords) &&
+    (!expectedCourses || actualCourseCodes >= expectedCourses) &&
+    (!expectedCourses || state.courses.length >= expectedCourses) &&
+    (!expectedProfessors || state.professors.length >= expectedProfessors);
 }
 
 function navigatorIsSaved(type, id) {
@@ -1324,7 +1397,8 @@ function professorPinSummary(item) {
     ? professorCourseDistribution(item.professorName, item.courseCode, { term: item.term || 'all', population: item.population || '' })
     : professorWideDistribution(item.professorName, professorCourses(item.professorName), { term: item.term || 'all', population: item.population || '' });
   const totals = distribution ? gradeOutcomeTotals(distribution) : null;
-  const reviews = aggregateExperienceReviews(localReviewsForProfessorScope(item.professorName, item.courseCode || '', item.term || 'all'));
+  const query = remoteScopeQuery(item.courseCode, item.professorName, item.term, item.population);
+  const reviews = state.reviewScopes.get(query) || aggregateExperienceReviews(localReviewsForProfessorScope(item.professorName, item.courseCode || '', item.term || 'all'));
   return { professor, distribution, totals, reviews };
 }
 
@@ -1390,10 +1464,22 @@ function toggleNavigatorPin(item, source = null) {
   return true;
 }
 
+function currentProfessorPinContext() {
+  const professorName = state.currentProfessor?.name || '';
+  const courseCode = state.professorSelectedCourse || '';
+  const populations = courseCode ? professorPopulationScopes(professorName, courseCode) : [];
+  return {
+    professorName,
+    courseCode,
+    term: courseCode ? (state.selectedTerm || 'all') : 'all',
+    population: courseCode && populations.includes(state.selectedPopulation) ? state.selectedPopulation : ''
+  };
+}
+
 function syncProfessorPinButton() {
   const button = document.getElementById('professorPinButton');
   if (!button || !state.currentProfessor) return;
-  const item = { type: 'professor', professorName: state.currentProfessor.name, courseCode: state.professorSelectedCourse || '', term: state.selectedTerm || 'all', population: state.selectedPopulation || '' };
+  const item = { type: 'professor', ...currentProfessorPinContext() };
   const pinned = pinState.items.some(entry => pinId(entry) === pinId(item));
   button.dataset.pinId = pinId(item);
   button.setAttribute('aria-pressed', String(pinned));
@@ -1536,7 +1622,9 @@ function demoCoverage() {
   return {
     sections: DEMO_INSTRUCTORS.reduce((total, instructor) => total + instructor.sections, 0),
     professors: DEMO_INSTRUCTORS.length,
-    semesters: distinct(DEMO_INSTRUCTORS.flatMap(instructor => instructor.terms)).length
+    semesters: distinct(DEMO_INSTRUCTORS.flatMap(instructor => instructor.terms)).length,
+    experienceResponses: DEMO_INSTRUCTORS_TOTALS.responseCount,
+    experienceRatings: DEMO_INSTRUCTORS_TOTALS.ratings
   };
 }
 
@@ -1552,8 +1640,8 @@ function demoProfessorForId(id) {
   return DEMO_INSTRUCTORS.find(instructor => instructor.id === id) || null;
 }
 
-function demoProfessorRoute(id, tab = 'experience') {
-  return `/demo/professor/${encodeURIComponent(id)}?course=${encodeURIComponent(DEMO_COURSE_CODE)}&tab=${tab}`;
+function demoProfessorRoute(id, tab = 'experience', scoped = false) {
+  return `/demo/professor/${encodeURIComponent(id)}?${scoped ? 'course=' + encodeURIComponent(DEMO_COURSE_CODE) + '&' : ''}tab=${tab}`;
 }
 
 function demoCourseRoute(tab = 'experience') {
@@ -1610,7 +1698,18 @@ function renderDemoSearchResults() {
   const input = document.getElementById('demoSearchInput');
   const popup = document.getElementById('demoSearchResults');
   if (!input || !popup) return;
+  const submitted = document.getElementById('demoSubmittedResults');
   const results = state.demoSearchResults;
+  submitted.hidden = !state.demoSearchSubmitted || !state.demoSearchQuery.trim();
+  if (!submitted.hidden) {
+    popup.hidden = true;
+    popup.replaceChildren();
+    input.setAttribute('aria-expanded', 'false');
+    input.removeAttribute('aria-controls');
+    submitted.innerHTML = results.map((result, index) => submittedResultCard(demoSearchResultText(result), 'data-demo-result-index', index)).join('') || '<p role="status">No matching profiles.</p>';
+    return;
+  }
+  submitted.replaceChildren();
   state.demoSearchActiveIndex = Math.min(state.demoSearchActiveIndex, results.length - 1);
   if (!state.demoSearchQuery.trim()) {
     popup.hidden = true;
@@ -1646,6 +1745,7 @@ function openDemoSearchResult(index) {
     input.blur();
   }
   state.demoSearchQuery = '';
+  state.demoSearchSubmitted = false;
   state.demoSearchResults = [];
   state.demoSearchActiveIndex = -1;
   if (result.source === 'demo') {
@@ -1658,6 +1758,7 @@ function openDemoSearchResult(index) {
 }
 
 function syncDemoSearchMode(mode) {
+  state.demoSearchSubmitted = false;
   state.demoSearchMode = mode === 'professors' ? 'professors' : 'courses';
   const input = document.getElementById('demoSearchInput');
   document.querySelectorAll('#demoSearchForm [data-demo-search-mode]').forEach(button => {
@@ -1684,35 +1785,38 @@ function mountDemoSearchSurface(isProfessorDemo = false) {
 }
 
 function sampleExperienceSummary() {
-  const ratings = Object.fromEntries(EXPERIENCE_RATING_SCALE.map(({ value }) => [value, Number(SAMPLE_PROFILE.experience.ratings[value]) || 0]));
-  const responseCount = Object.values(ratings).reduce((total, count) => total + count, 0);
+  return scopedDemoExperienceSummary(SAMPLE_PROFILE.experience);
+}
+
+function scopedDemoExperienceSummary(baseline, instructor = null) {
+  const ratings = Object.fromEntries(EXPERIENCE_RATING_SCALE.map(({ value }) => [value, Number(baseline.ratings[value]) || 0]));
+  const baselineCount = Object.values(ratings).reduce((total, count) => total + count, 0);
+  const demoEntries = state.demoEntries.filter(entry => isValidTemporaryReview(entry) && (!instructor || entry.instructor === instructor));
+  demoEntries.forEach(entry => { ratings[Number(entry.quality)] += 1; });
+  const responseCount = baselineCount + demoEntries.length;
   const qualityTotal = Object.entries(ratings).reduce((total, [rating, count]) => total + Number(rating) * count, 0);
-  const wouldTakeAgainYes = Number(SAMPLE_PROFILE.experience.wouldTakeAgainYes) || 0;
+  const difficultyTotal = Number(baseline.difficulty) * baselineCount + demoEntries.reduce((total, entry) => total + Number(entry.difficulty), 0);
+  const wouldTakeAgainYes = Number(baseline.wouldTakeAgainYes) + demoEntries.filter(entry => entry.again === 'Yes').length;
   return {
     responseCount,
     quality: responseCount ? qualityTotal / responseCount : null,
-    difficulty: Number(SAMPLE_PROFILE.experience.difficulty),
+    difficulty: responseCount ? difficultyTotal / responseCount : null,
     wouldTakeAgain: responseCount ? wouldTakeAgainYes / responseCount * 100 : null,
     ratings
   };
+}
+
+function isDemoSampleSurface() {
+  const { path } = parseHash();
+  return path === 'demo/sample' || path === 'demo/doc-compass';
 }
 
 function demoProfessorExperienceSummary(professor) {
-  const ratings = Object.fromEntries(EXPERIENCE_RATING_SCALE.map(({ value }) => [value, Number(professor?.experience?.ratings?.[value]) || 0]));
-  const responseCount = Object.values(ratings).reduce((total, count) => total + count, 0);
-  const qualityTotal = Object.entries(ratings).reduce((total, [rating, count]) => total + Number(rating) * count, 0);
-  const wouldTakeAgainYes = Number(professor?.experience?.wouldTakeAgainYes) || 0;
-  return {
-    responseCount,
-    quality: responseCount ? qualityTotal / responseCount : null,
-    difficulty: Number.isFinite(Number(professor?.experience?.difficulty)) ? Number(professor.experience.difficulty) : null,
-    wouldTakeAgain: responseCount ? wouldTakeAgainYes / responseCount * 100 : null,
-    ratings
-  };
+  return scopedDemoExperienceSummary(professor.experience, professor.name);
 }
 
-function preferredProfessorDisplayName(name) {
-  return name === 'Champagne, Matthew V' ? 'Doc Champagne' : formatInstructorName(name);
+function preferredProfessorDisplayName(name, structured = null) {
+  return name === 'Doc Compass' ? 'Doc Compass' : formatInstructorName(name, structured);
 }
 
 function resetDiscoveryState() {
@@ -1721,6 +1825,7 @@ function resetDiscoveryState() {
   discoveryState.stage = DISCOVERY_STAGE.INTRO;
   discoveryState.query = '';
   discoveryState.results = [];
+  discoveryState.visibleResultLimit = 8;
   discoveryState.activeResultIndex = -1;
   discoveryState.professorName = null;
   discoveryState.courseCode = null;
@@ -1742,7 +1847,11 @@ function guidedDiscoveryParams(overrides = {}) {
   if (source.professorName) params.set('guideProfessor', source.professorName);
   if (source.courseCode) params.set('guideCourse', source.courseCode);
   if (source.selectedTerm && source.selectedTerm !== 'all') params.set('guideTerm', source.selectedTerm);
+  if (source.activeTab) params.set('tab', source.activeTab);
   if (source.returnContext?.professorName) params.set('guideReturnProfessor', source.returnContext.professorName);
+  if (source.returnContext?.courseCode) params.set('guideReturnCourse', source.returnContext.courseCode);
+  if (source.returnContext?.term) params.set('guideReturnTerm', source.returnContext.term);
+  if (source.returnContext?.tab) params.set('guideReturnTab', source.returnContext.tab);
   return params;
 }
 
@@ -1814,7 +1923,7 @@ function getDiscoveryResults(query = discoveryState.query) {
 
 function discoveryResultMarkup(result, index) {
   const { heading, detail } = resultText(result);
-  return `<li role="none"><button type="button" class="search-result discovery-result${index === discoveryState.activeResultIndex ? ' is-active' : ''}" role="option" aria-selected="${String(index === discoveryState.activeResultIndex)}" aria-posinset="${index + 1}" data-discovery-result-index="${index}"><strong>${escapeHtml(heading)}</strong><span>${escapeHtml(detail)}</span></button></li>`;
+  return `<li role="none"><button type="button" id="discovery-option-${index}" class="search-result discovery-result${index === discoveryState.activeResultIndex ? ' is-active' : ''}" role="option" aria-selected="${String(index === discoveryState.activeResultIndex)}" aria-posinset="${index + 1}" data-discovery-result-index="${index}"><strong>${escapeHtml(heading)}</strong><span>${escapeHtml(detail)}</span></button></li>`;
 }
 
 function renderDiscoverySearchSuggestions() {
@@ -1822,6 +1931,7 @@ function renderDiscoverySearchSuggestions() {
   const popup = document.getElementById('discoverySearchResults');
   const status = document.getElementById('discoverySearchStatus');
   if (!input || !popup || !status) return;
+  input.removeAttribute('aria-activedescendant');
   if (state.dataStatus === 'loading') {
     status.textContent = 'Loading academic records…';
     popup.hidden = true;
@@ -1830,7 +1940,8 @@ function renderDiscoverySearchSuggestions() {
   }
   status.textContent = state.dataStatus === 'error' ? 'Academic records are unavailable.' : '';
   const query = discoveryState.query.trim();
-  if (!query) {
+  if (!query || discoveryState.stage !== DISCOVERY_STAGE.SEARCH) {
+    input.removeAttribute('aria-controls');
     popup.hidden = true;
     input.setAttribute('aria-expanded', 'false');
     popup.innerHTML = '';
@@ -1846,10 +1957,23 @@ function renderDiscoverySearchSuggestions() {
   }
   const listId = 'discoverySearchOptions';
   input.setAttribute('aria-controls', listId);
-  popup.innerHTML = `<ul id="${listId}" class="search-options" role="listbox" aria-label="Guided search suggestions">${results.slice(0, 8).map(discoveryResultMarkup).join('')}</ul>`;
+  const visibleResults = results.slice(0, discoveryState.visibleResultLimit);
+  const moreResults = results.length > visibleResults.length
+    ? `<button type="button" class="discovery-show-more" data-discovery-show-more>Show more results (${results.length - visibleResults.length} remaining)</button>`
+    : '';
+  popup.innerHTML = `<ul id="${listId}" class="search-options" role="listbox" aria-label="Guided search suggestions">${visibleResults.map(discoveryResultMarkup).join('')}</ul>${moreResults}`;
   popup.querySelectorAll('[data-discovery-result-index]').forEach(button => {
     button.addEventListener('click', () => selectDiscoveryResult(Number(button.dataset.discoveryResultIndex)));
   });
+  if (discoveryState.activeResultIndex >= 0 && discoveryState.activeResultIndex < visibleResults.length) {
+    input.setAttribute('aria-activedescendant', `discovery-option-${discoveryState.activeResultIndex}`);
+  } else {
+    input.removeAttribute('aria-activedescendant');
+  }
+}
+
+function submittedResultCard({ heading, detail }, attribute, index) {
+  return `<button type="button" class="discovery-record-card" ${attribute}="${index}"><strong>${escapeHtml(heading)}</strong><span>${escapeHtml(detail)}</span><i aria-hidden="true">&rarr;</i></button>`;
 }
 
 function renderDiscoveryResults() {
@@ -1859,9 +1983,8 @@ function renderDiscoveryResults() {
     list.innerHTML = '<p class="discovery-empty" role="status">No matching records. Try another search.</p>';
     return;
   }
-  list.innerHTML = `<div class="discovery-result-options">${discoveryState.results.slice(0, 12).map((result, index) => {
-    const { heading, detail } = resultText(result);
-    return `<button type="button" class="discovery-record-card" data-discovery-result-index="${index}"><strong>${escapeHtml(heading)}</strong><span>${escapeHtml(detail)}</span></button>`;
+  list.innerHTML = `<div class="discovery-result-options">${discoveryState.results.map((result, index) => {
+    return submittedResultCard(resultText(result), 'data-discovery-result-index', index);
   }).join('')}</div>`;
   list.querySelectorAll('[data-discovery-result-index]').forEach(button => {
     button.addEventListener('click', () => selectDiscoveryResult(Number(button.dataset.discoveryResultIndex)));
@@ -1931,7 +2054,7 @@ function renderGuidedDiscovery() {
   const selection = document.getElementById('discoveryCourseSelection');
   const profile = document.getElementById('discoveryProfileContext');
   const showSearch = discoveryState.stage !== DISCOVERY_STAGE.INTRO;
-  const showResults = [DISCOVERY_STAGE.RESULTS, DISCOVERY_STAGE.COURSE_SELECTION, DISCOVERY_STAGE.PROFILE, DISCOVERY_STAGE.INSTRUCTORS].includes(discoveryState.stage) && discoveryState.results.length > 0;
+  const showResults = [DISCOVERY_STAGE.RESULTS, DISCOVERY_STAGE.COURSE_SELECTION, DISCOVERY_STAGE.PROFILE, DISCOVERY_STAGE.INSTRUCTORS].includes(discoveryState.stage);
   if (intro) intro.hidden = discoveryState.stage !== DISCOVERY_STAGE.INTRO;
   if (search) search.hidden = !showSearch;
   if (results) results.hidden = !showResults;
@@ -2010,6 +2133,7 @@ function setDiscoverySearchMode(mode) {
   discoveryState.mode = mode;
   discoveryState.query = '';
   discoveryState.results = [];
+  discoveryState.visibleResultLimit = 8;
   discoveryState.activeResultIndex = -1;
   renderGuidedDiscovery();
 }
@@ -2031,15 +2155,11 @@ function submitDiscoverySearch(query) {
   }
   discoveryState.query = value;
   discoveryState.results = getDiscoveryResults(value);
+  discoveryState.visibleResultLimit = 8;
   discoveryState.activeResultIndex = -1;
   discoveryState.professorName = null;
   discoveryState.courseCode = null;
   discoveryState.perspective = null;
-  if (!discoveryState.results.length) {
-    discoveryState.stage = DISCOVERY_STAGE.SEARCH;
-    renderGuidedDiscovery();
-    return;
-  }
   discoveryState.stage = DISCOVERY_STAGE.RESULTS;
   renderGuidedDiscovery();
   navigateToHash(guidedDiscoveryRoute(), false);
@@ -2060,10 +2180,22 @@ function selectDiscoveryResult(index) {
   discoveryState.professorName = result.professor.name;
   discoveryState.courseCode = null;
   discoveryState.perspective = 'professor';
-  discoveryState.stage = DISCOVERY_STAGE.COURSE_SELECTION;
-  renderGuidedDiscovery();
-  navigateToHash(guidedDiscoveryRoute(), false);
-  revealDiscoverySection('discoveryCourseSelection', { focusSelector: '#discoveryCourseSelectionHeading' });
+  openGuidedProfessorProfile({ name: result.professor.name, tab: 'experience' });
+}
+
+function syncProfessorContextState({ tab = state.professorActiveTab, courseCode = state.professorSelectedCourse, term = state.selectedTerm } = {}) {
+  const nextTab = tab === 'gpa' ? 'gpa' : 'experience';
+  const nextCourse = String(courseCode || '');
+  const nextTerm = nextCourse && term ? String(term) : 'all';
+  state.professorActiveTab = nextTab;
+  state.professorSelectedCourse = nextCourse;
+  state.selectedTerm = nextTerm;
+  state.activeTab = nextTab;
+  if (discoveryState.active && discoveryState.perspective === 'professor') {
+    discoveryState.activeTab = nextTab;
+    discoveryState.courseCode = nextCourse || null;
+    discoveryState.selectedTerm = nextTerm;
+  }
 }
 
 function openGuidedCourseProfile(code) {
@@ -2077,6 +2209,9 @@ function openGuidedCourseProfile(code) {
   state.currentCourse = course;
   state.currentProfessor = null;
   state.demoProfessorId = null;
+  state.professorSelectedCourse = '';
+  state.selectedPopulation = '';
+  state.populationExplicit = false;
   state.selectedInstructor = 'all';
   state.selectedTerm = 'all';
   state.activeTab = discoveryState.activeTab;
@@ -2104,6 +2239,13 @@ function openGuidedProfessorProfile({ name, courseCode = '', term = 'all', tab =
   state.professorSelectedCourse = courseCode;
   state.professorActiveTab = discoveryState.activeTab;
   state.selectedTerm = discoveryState.selectedTerm;
+  state.selectedPopulation = '';
+  state.populationExplicit = false;
+  syncProfessorContextState({
+    tab: discoveryState.activeTab,
+    courseCode,
+    term: discoveryState.selectedTerm
+  });
   navigateToHash(buildGuidedProfessorRoute({ name, courseCode, term: discoveryState.selectedTerm, tab: discoveryState.activeTab }), false);
   return true;
 }
@@ -2123,17 +2265,19 @@ function exploreOtherInstructors() {
   discoveryState.returnContext = {
     professorName: discoveryState.professorName,
     courseCode: code,
-    term: state.selectedTerm,
+    term: discoveryState.selectedTerm || state.selectedTerm,
     tab: discoveryState.activeTab
   };
   discoveryState.stage = DISCOVERY_STAGE.INSTRUCTORS;
   discoveryState.perspective = 'course';
-  discoveryState.activeTab = state.activeTab === 'gpa' ? 'gpa' : 'experience';
+  discoveryState.activeTab = discoveryState.activeTab === 'gpa' ? 'gpa' : 'experience';
   state.currentCourse = state.courses.find(course => course.course_code === code) || null;
   state.currentProfessor = null;
   state.selectedInstructor = 'all';
   state.selectedTerm = discoveryState.returnContext.term || 'all';
   state.activeTab = discoveryState.activeTab;
+  state.selectedPopulation = '';
+  state.populationExplicit = false;
   navigateToHash(buildGuidedCourseRoute({ code, instructor: 'all', term: state.selectedTerm, tab: state.activeTab }), false);
 }
 
@@ -2167,11 +2311,12 @@ function restoreGuidedDiscoveryFromRoute(params, defaults = {}) {
   const returnProfessor = params.get('guideReturnProfessor');
   discoveryState.returnContext = returnProfessor ? {
     professorName: returnProfessor,
-    courseCode: discoveryState.courseCode,
-    term: discoveryState.selectedTerm,
-    tab: discoveryState.activeTab
+    courseCode: params.get('guideReturnCourse') || discoveryState.courseCode,
+    term: params.get('guideReturnTerm') || discoveryState.selectedTerm,
+    tab: params.get('guideReturnTab') || discoveryState.activeTab
   } : null;
   discoveryState.results = discoveryState.query && state.dataStatus === 'ready' ? getDiscoveryResults(discoveryState.query) : [];
+  discoveryState.visibleResultLimit = 8;
   discoveryState.activeResultIndex = -1;
 }
 
@@ -2210,6 +2355,9 @@ function renderSampleExperienceVisuals() {
     node.setAttribute('aria-label', `Would Take Again ${summary.wouldTakeAgain == null ? 'not available' : `${summary.wouldTakeAgain.toFixed(0)} percent`}`);
   });
   document.querySelectorAll('[data-sample-difficulty]').forEach(node => { node.textContent = summary.difficulty == null ? 'Unavailable' : summary.difficulty.toFixed(1); });
+  renderDemoReviewList();
+  const status = document.getElementById('demoReviewStatus');
+  if (status) status.textContent = state.reviewStatus || 'Temporary demonstration reviews are local to this visit and visible only for testing.';
 }
 
 function renderSampleGradeVisuals() {
@@ -2287,7 +2435,7 @@ function renderDemoInstructorTable() {
   const sortButton = (label, key) => `<th scope="col"><button type="button" class="table-sort-button" data-demo-sort="${key}">${label}<span aria-hidden="true">${state.demoInstructorSortKey === key ? (state.demoInstructorSortDirection === 'asc' ? ' ↑' : ' ↓') : ''}</span></button></th>`;
   const coverage = demoCoverage();
   mount.innerHTML = `<section class="instructor-section demo-instructor-section" aria-labelledby="demo-instructor-heading">
-    <div class="instructor-section-head"><div><h2 id="demo-instructor-heading" class="section-heading">Instructors</h2><span class="instructor-count">${coverage.professors} fictional instructors · ${coverage.sections} sections</span></div></div>
+    <div class="instructor-section-head"><div><h2 id="demo-instructor-heading" class="section-heading">Instructors</h2><span class="instructor-count">${coverage.professors} fictional instructor${coverage.professors === 1 ? '' : 's'} · ${coverage.sections} sections</span></div></div>
     <div class="table-wrap"><table id="demoInstructorTable" class="grade-breakdown"><thead><tr>
       ${sortButton('Instructor', 'instructor')}${sortButton('GPA', 'gpa')}${GRADE_ORDER.map(grade => `<th scope="col" class="desktop-grade-cell">${grade}</th>`).join('')}
     </tr></thead><tbody>${records.map((record, index) => {
@@ -2337,6 +2485,42 @@ function restoreActualProfessorSurface() {
   if (disclosure) disclosure.textContent = 'Historical source records only · not a current or future teaching assignment.';
 }
 
+function renderProfessorScope(selectedCourse) {
+  const contextCode = document.getElementById('professorSelectedCourseCode');
+  const contextTitle = document.getElementById('professorSelectedCourseTitle');
+  const contextTerms = document.getElementById('professorSelectedCourseTerms');
+  const contextDepartment = document.getElementById('professorSelectedCourseDepartment');
+  const context = contextCode.closest('.professor-course-context');
+  context.classList.toggle('is-course-scoped', Boolean(selectedCourse));
+  document.getElementById('professorScopeDescription').textContent = selectedCourse ? 'Course-specific information' : 'Professor-wide information';
+  document.getElementById('professorScopeReset').hidden = !selectedCourse;
+  const instructorsLink = document.getElementById('professorAllInstructors');
+  instructorsLink.hidden = !selectedCourse;
+  if (selectedCourse) {
+    instructorsLink.href = state.demoProfessorId ? demoCourseRoute(state.professorActiveTab) : courseRoute(selectedCourse.course_code, 'all', state.selectedTerm, state.professorActiveTab);
+    const titles = courseTitles(selectedCourse);
+    const selectedCourseDepartments = courseMetadata(selectedCourse)?.departments || [];
+    contextCode.textContent = selectedCourse.course_code;
+    contextTitle.hidden = false;
+    contextTitle.textContent = courseMetadata(selectedCourse)?.officialTitle || courseTitle(selectedCourse);
+    contextTitle.title = titles.length > 1 ? `Source-listed titles: ${titles.join(' · ')}` : contextTitle.textContent;
+    contextDepartment.hidden = !selectedCourseDepartments.length;
+    contextDepartment.textContent = selectedCourseDepartments.length
+      ? `Department: ${selectedCourseDepartments.join(' · ')}`
+      : '';
+  } else {
+    instructorsLink.removeAttribute('href');
+    contextCode.textContent = 'All Courses';
+    contextTitle.hidden = true;
+    contextTitle.textContent = '';
+    contextTitle.title = '';
+    contextDepartment.hidden = true;
+    contextDepartment.textContent = '';
+  }
+  contextTerms.hidden = true;
+  contextTerms.textContent = '';
+}
+
 function renderDemoProfessorPage(focusHeading = false) {
   const professor = demoProfessorForId(state.demoProfessorId);
   if (!professor) return invalidRoute();
@@ -2358,6 +2542,7 @@ function renderDemoProfessorPage(focusHeading = false) {
   const gpaTab = document.getElementById('professor-tab-gpa');
   const experienceTab = document.getElementById('professor-tab-experience');
   name.textContent = professor.name;
+  renderProfessorScope(state.demoCourseSelected ? course : null);
   if (actualPickerHost && pickerAnchor && actualPickerHost.parentElement !== pickerAnchor) pickerAnchor.appendChild(actualPickerHost);
   if (actualPickerHost) actualPickerHost.hidden = true;
   if (pickerHost) pickerHost.hidden = false;
@@ -2369,10 +2554,13 @@ function renderDemoProfessorPage(focusHeading = false) {
   document.getElementById('professorNavigatorButton').hidden = true;
   document.getElementById('professorPinButton').hidden = true;
   document.getElementById('professorDataDetails').hidden = true;
-  if (pickerHost) pickerHost.innerHTML = `<section class="professor-course-picker" aria-labelledby="demo-professor-course-picker-title"><div class="professor-course-picker-head"><h2 id="demo-professor-course-picker-title" class="section-heading">Courses Taught</h2><span class="professor-course-count">1 fictional course</span></div><div class="professor-course-list" role="group" aria-label="Courses Taught"><a class="professor-course-chip" href="/demo/sample"><strong>${escapeHtml(course.course_code)}</strong><span>${escapeHtml(courseMetadata(course)?.officialTitle || courseTitle(course))}</span></a></div></section>`;
-  document.getElementById('professor-dashboard-title').textContent = 'Course-Specific Evidence';
-  gpaPanel.innerHTML = `<div class="gpa-grid">${renderGpaSummary({ course, distribution, gpa: totals.gpa, graded: totals.graded, rows: [], instructorCount: 1, termCount: professor.terms.length, scope: 'professor' })}${renderDistributionCard({ title: 'Grade Distribution', distribution, outcomes: totals.outcomes, notes: ['Fictional demonstration outcomes only.'] })}</div><p class="gpa-note">Fictional instructor records are isolated from actual academic profiles.</p>`;
+  if (pickerHost) pickerHost.innerHTML = `<section class="professor-course-picker" aria-labelledby="demo-professor-course-picker-title"><div class="professor-course-picker-head"><h2 id="demo-professor-course-picker-title" class="section-heading">Courses Taught</h2><span class="professor-course-count">1 fictional course</span></div><div class="professor-course-list" role="group" aria-label="Courses Taught"><a class="professor-course-chip" aria-current="${!state.demoCourseSelected}" href="${demoProfessorRoute(professor.id, state.professorActiveTab)}">All Courses</a><a class="professor-course-chip" aria-current="${state.demoCourseSelected}" href="${demoProfessorRoute(professor.id, state.professorActiveTab, true)}"><strong>${escapeHtml(course.course_code)}</strong><span>${escapeHtml(courseMetadata(course)?.officialTitle || courseTitle(course))}</span></a></div></section>`;
+  document.getElementById('professor-dashboard-title').textContent = state.demoCourseSelected ? 'Course-Specific Evidence' : 'Professor-wide evidence';
+  gpaPanel.innerHTML = `<div class="gpa-grid">${renderGpaSummary({ course, distribution, gpa: totals.gpa, graded: totals.graded, rows: [], instructorCount: 1, termCount: professor.terms.length, scope: 'professor' })}${renderDistributionCard({ title: 'Grade Distribution', distribution, outcomes: totals.outcomes, notes: ['Fictional demonstration outcomes only.'] })}</div><section class="instructor-section"><h2 class="section-heading">Course records</h2>${state.demoCourseSelected ? professor.terms.map(term => `<details><summary>${escapeHtml(term)} &middot; ${escapeHtml(course.course_code)}</summary><p>Semester GPA and grade distribution: Unavailable.</p></details>`).join('') : `<a class="instructor-link" href="${demoProfessorRoute(professor.id, 'gpa', true)}">${escapeHtml(course.course_code)}</a> &middot; GPA ${totals.gpa.toFixed(2)} &middot; ${outcomes} outcomes`}</section><p class="gpa-note">Fictional instructor records are isolated from actual academic profiles.</p>`;
   experiencePanel.innerHTML = `<div class="experience-summary">${renderExperienceSummary(demoProfessorExperienceSummary(professor))}</div><p class="gpa-note">Fictional demonstration experience for ${escapeHtml(professor.name)} only.</p>`;
+  const reviews = state.demoEntries.filter(entry => entry.instructor === professor.name);
+  experiencePanel.insertAdjacentHTML('beforeend', `<div class="review-section-head"><h3 class="card-title">Student Reviews</h3>${reviewEntryAction("demoProfessorShareExperienceButton", true)}</div>`);
+  if (reviews.length) experiencePanel.insertAdjacentHTML('beforeend', renderTemporaryReviewList(reviews));
   document.querySelectorAll('.professor-tabs [role="tab"]').forEach(tab => {
     const active = tab === (state.professorActiveTab === 'gpa' ? gpaTab : experienceTab);
     tab.setAttribute('aria-selected', String(active));
@@ -2484,12 +2672,51 @@ function setupTemporaryReviewHelpful() {
   document.addEventListener('click', event => {
     const button = event.target.closest('[data-review-helpful]');
     if (!button) return;
-    const entry = state.localEntries.find(item => item.id === button.dataset.reviewHelpful);
+    const entry = [...state.localEntries, ...state.demoEntries].find(item => item.id === button.dataset.reviewHelpful);
     if (!entry) return;
     entry.helpfulByVisitor = !entry.helpfulByVisitor;
     entry.helpful = Math.max(0, Number(entry.helpful) || 0) + (entry.helpfulByVisitor ? 1 : -1);
-    if (state.currentProfessor) renderProfessorDashboard();
+    if (state.demoEntries.includes(entry)) {
+      renderSampleExperienceVisuals();
+      if (state.demoProfessorId) renderDemoProfessorPage(false);
+    }
+    else if (state.currentProfessor) renderProfessorDashboard();
     else if (state.currentCourse) renderCoursePage(false, true);
+  });
+}
+
+function setupDemoReviewControls() {
+  document.addEventListener('click', event => {
+    const share = event.target.closest('[data-review-open]');
+    if (share) {
+      openReviewDialog({ currentTarget: share });
+      return;
+    }
+    const reset = event.target.closest('#demoResetReviewsButton');
+    if (reset) {
+      state.demoEntries = [];
+      state.reviewEditingId = null;
+      state.reviewStatus = 'Temporary demonstration reviews reset for this visit. No academic records changed.';
+      renderSampleExperienceVisuals();
+      reset.focus();
+      return;
+    }
+    const edit = event.target.closest('[data-demo-review-edit]');
+    if (edit) {
+      const entry = state.demoEntries.find(item => item.id === edit.dataset.demoReviewEdit);
+      if (entry) openReviewDialog({ currentTarget: edit }, entry);
+      return;
+    }
+    const withdraw = event.target.closest('[data-demo-review-withdraw]');
+    if (withdraw) {
+      const index = state.demoEntries.findIndex(item => item.id === withdraw.dataset.demoReviewWithdraw);
+      if (index < 0) return;
+      state.demoEntries.splice(index, 1);
+      state.reviewStatus = 'Temporary demonstration review withdrawn for this visit. No academic records changed.';
+      renderSampleExperienceVisuals();
+      if (state.demoProfessorId) renderDemoProfessorPage(false);
+      document.querySelector(state.demoProfessorId ? '#professorName' : '#demoShareExperienceButton')?.focus();
+    }
   });
 }
 
@@ -2540,6 +2767,168 @@ const courseTitle = course => {
   return titles.length === 1 ? titles[0] : titles.length ? 'Multiple source-listed titles' : course.course_code;
 };
 const distinct = values => [...new Set(values)];
+
+const PROFESSOR_SEARCH_ALIAS_INDEX = new Map();
+PROFESSOR_SEARCH_ALIASES.forEach((sourceName, alias) => {
+  const aliases = PROFESSOR_SEARCH_ALIAS_INDEX.get(sourceName) || [];
+  aliases.push(alias);
+  PROFESSOR_SEARCH_ALIAS_INDEX.set(sourceName, aliases);
+});
+
+function appendIndexValue(index, key, value) {
+  if (!key) return;
+  const values = index.get(key) || [];
+  values.push(value);
+  index.set(key, values);
+}
+
+function isValidVerifiedGradeDistribution(distribution) {
+  return distribution?.verification_status === 'verified' &&
+    Object.prototype.hasOwnProperty.call(GRADE_POPULATIONS, distribution.population_scope) &&
+    typeof distribution.distribution_id === 'string' && Boolean(distribution.distribution_id.trim()) &&
+    typeof distribution.source === 'string' && Boolean(distribution.source.trim()) &&
+    typeof distribution.source_as_of === 'string' && Boolean(distribution.source_as_of.trim()) &&
+    distribution.counts && typeof distribution.counts === 'object';
+}
+
+function buildAcademicIndexes({ courses = [], offerings = [], catalogRecords = [], gradeDistributions = [], professors = [] } = {}) {
+  const indexes = {
+    coursesByCode: new Map(),
+    catalogByCode: new Map(),
+    offeringsByCourse: new Map(),
+    offeringsByInstructor: new Map(),
+    gradesByCourse: new Map(),
+    professorsByName: new Map(),
+    coursesByProfessor: new Map(),
+    searchCourses: [],
+    searchProfessors: [],
+    searchCourseByCode: new Map(),
+    searchProfessorByName: new Map(),
+    searchCoursePrefixes: new Map(),
+    searchCourseSubstrings: new Map(),
+    searchCourseCodePrefixes: new Map(),
+    searchProfessorPrefixes: new Map(),
+    searchProfessorSubstrings: new Map(),
+    gradeWarnings: []
+  };
+
+  catalogRecords.forEach(record => {
+    const code = normalizedCourseCode(record?.courseCode || record?.course_code);
+    if (code && !indexes.catalogByCode.has(code)) indexes.catalogByCode.set(code, record);
+  });
+  courses.forEach(course => {
+    const code = normalizedCourseCode(course?.course_code);
+    if (code && !indexes.coursesByCode.has(code)) indexes.coursesByCode.set(code, course);
+  });
+  offerings.forEach(row => {
+    const courseCode = normalizedCourseCode(row?.course_code);
+    const name = instructorName(row);
+    appendIndexValue(indexes.offeringsByCourse, courseCode, row);
+    appendIndexValue(indexes.offeringsByInstructor, name, row);
+  });
+  const gradeRecordsByCourse = new Map();
+  gradeDistributions.forEach(distribution => {
+    if (!isValidVerifiedGradeDistribution(distribution)) return;
+    const courseCode = normalizedCourseCode(distribution.course_code);
+    if (!courseCode) return;
+    appendIndexValue(gradeRecordsByCourse, courseCode, distribution);
+  });
+  gradeRecordsByCourse.forEach((records, courseCode) => {
+    const byId = new Map();
+    const conflicts = new Set();
+    records.forEach(distribution => {
+      const previous = byId.get(distribution.distribution_id);
+      if (!previous) byId.set(distribution.distribution_id, distribution);
+      else if (JSON.stringify(previous) !== JSON.stringify(distribution)) conflicts.add(distribution.distribution_id);
+    });
+    if (conflicts.size) {
+      indexes.gradeWarnings.push(`Conflicting duplicate grade distribution IDs were excluded: ${[...conflicts].join(', ')}`);
+    }
+    indexes.gradesByCourse.set(courseCode, [...byId.entries()]
+      .filter(([id]) => !conflicts.has(id))
+      .map(([, distribution]) => distribution));
+  });
+  professors.forEach(professor => indexes.professorsByName.set(professor.name, professor));
+
+  courses.forEach(course => {
+    const code = normalizedCourseCode(course.course_code);
+    const catalog = indexes.catalogByCode.get(code);
+    const rows = indexes.offeringsByCourse.get(code) || [];
+    const historicalTitles = distinct(rows
+      .map(row => typeof row?.title === 'string' ? row.title.trim() : '')
+      .filter(Boolean));
+    const titles = distinct([
+      ...courseTitles(course),
+      ...historicalTitles,
+      firstNonEmptyValue([catalog?.officialTitle, catalog?.title, catalog?.sourceTitle])
+    ].filter(Boolean));
+    const departments = distinct([
+      ...(Array.isArray(course.departments) ? course.departments : []),
+      ...rows.map(recordDepartment)
+    ].map(normalizeDepartment).filter(Boolean));
+    const titleWords = queryTokens(titles.join(' '));
+    const codeWords = queryTokens(course.course_code);
+    const departmentWords = queryTokens(departments.join(' '));
+    const entry = {
+      type: 'course',
+      course,
+      code: normalizedCode(course.course_code),
+      titles,
+      titleWords,
+      tokens: distinct([...codeWords, ...titleWords, ...departmentWords])
+    };
+    indexes.searchCourses.push(entry);
+    indexes.searchCourseByCode.set(code, entry);
+  });
+  professors.forEach(professor => {
+    const rows = indexes.offeringsByInstructor.get(professor.name) || [];
+    const aliases = PROFESSOR_SEARCH_ALIAS_INDEX.get(professor.name) || [];
+    const departments = getTeachingDepartments(rows);
+    const sourceTokens = queryTokens(professor.name);
+    const displayTokens = queryTokens(formatInstructorName(professor.name, professor));
+    const aliasTokens = queryTokens(aliases.join(' '));
+    const departmentTokens = queryTokens(departments.join(' '));
+    indexes.searchProfessors.push({
+      type: 'professor',
+      professor,
+      sourceTokens,
+      displayTokens,
+      aliases,
+      tokens: distinct([...sourceTokens, ...displayTokens, ...aliasTokens, ...departmentTokens])
+    });
+    indexes.searchProfessorByName.set(professor.name, indexes.searchProfessors[indexes.searchProfessors.length - 1]);
+    const coursesForProfessor = distinct(rows.map(row => normalizedCourseCode(row.course_code)))
+      .map(code => indexes.coursesByCode.get(code))
+      .filter(Boolean)
+      .sort((left, right) => left.course_code.localeCompare(right.course_code));
+    indexes.coursesByProfessor.set(professor.name, coursesForProfessor);
+  });
+  const addSearchVariant = (index, token, entry, substrings = false) => {
+    if (!token) return;
+    for (let end = 1; end <= token.length; end += 1) {
+      appendIndexValue(index, token.slice(0, end), entry);
+    }
+    if (!substrings) return;
+    for (let start = 0; start < token.length; start += 1) {
+      for (let end = start + 1; end <= token.length; end += 1) {
+        appendIndexValue(index, token.slice(start, end), entry);
+      }
+    }
+  };
+  const dedupeIndexValues = index => index.forEach((values, key) => index.set(key, [...new Set(values)]));
+  indexes.searchCourses.forEach(entry => {
+    entry.tokens.forEach(token => addSearchVariant(indexes.searchCoursePrefixes, token, entry));
+    entry.tokens.forEach(token => addSearchVariant(indexes.searchCourseSubstrings, token, entry, true));
+    addSearchVariant(indexes.searchCourseCodePrefixes, entry.code, entry);
+  });
+  indexes.searchProfessors.forEach(entry => {
+    entry.tokens.forEach(token => addSearchVariant(indexes.searchProfessorPrefixes, token, entry));
+    entry.tokens.forEach(token => addSearchVariant(indexes.searchProfessorSubstrings, token, entry, true));
+  });
+  [indexes.searchCoursePrefixes, indexes.searchCourseSubstrings, indexes.searchCourseCodePrefixes,
+    indexes.searchProfessorPrefixes, indexes.searchProfessorSubstrings].forEach(dedupeIndexValues);
+  return indexes;
+}
 
 function mergeCatalogCourses(historicalCourses, catalogRecords) {
   const merged = Array.isArray(historicalCourses) ? [...historicalCourses] : [];
@@ -2622,8 +3011,11 @@ function formatInstructorName(value, structured = null) {
 }
 
 function professorOfferingRows(name, courseCode = '') {
-  return state.offerings.filter(row =>
-    instructorName(row) === name && (!courseCode || row.course_code === courseCode));
+  const rows = state.indexes?.offeringsByInstructor?.get(name) ||
+    state.offerings.filter(row => instructorName(row) === name);
+  if (!courseCode) return rows;
+  const normalized = normalizedCourseCode(courseCode);
+  return rows.filter(row => normalizedCourseCode(row.course_code) === normalized);
 }
 
 function professorTerms(name, courseCode = '') {
@@ -2672,20 +3064,25 @@ function titleTokens(course) {
 }
 
 function aliasesFor(name) {
-  return [...PROFESSOR_SEARCH_ALIASES.entries()]
-    .filter(([, sourceName]) => sourceName === name)
-    .map(([alias]) => alias);
+  return PROFESSOR_SEARCH_ALIAS_INDEX.get(name) || [];
+}
+
+function legacyProfessorDepartmentTokens(professor) {
+  const departmentTokens = queryTokens(professorDepartmentInfo(professor).displayed.join(' '));
+  return departmentTokens;
 }
 
 function professorQueryScore(professor, tokens) {
-  const sourceTokens = queryTokens(professor.name);
-  const displayTokens = queryTokens(formatInstructorName(professor.name, professor));
-  const aliasTokens = aliasesFor(professor.name).flatMap(queryTokens);
-  const departmentTokens = queryTokens(professorDepartmentInfo(professor).displayed.join(' '));
-  const allTokens = [...sourceTokens, ...displayTokens, ...aliasTokens, ...departmentTokens];
-  if (!tokens.every(token => allTokens.some(value => value.startsWith(token)))) {
-    if (tokens.length <= 2 || !tokens.every(token => allTokens.some(value => value.includes(token)))) return null;
-  }
+  const entry = state.indexes?.searchProfessorByName?.get(professor.name);
+  const sourceTokens = entry?.sourceTokens || queryTokens(professor.name);
+  const displayTokens = entry?.displayTokens || queryTokens(formatInstructorName(professor.name, professor));
+  const aliasTokens = entry?.aliases?.flatMap(queryTokens) || aliasesFor(professor.name).flatMap(queryTokens);
+  const indexedDepartmentTokens = entry
+    ? entry.tokens.filter(token => !sourceTokens.includes(token) && !displayTokens.includes(token) && !aliasTokens.includes(token))
+    : legacyProfessorDepartmentTokens(professor);
+  const allTokens = entry?.tokens || [...sourceTokens, ...displayTokens, ...aliasTokens, ...indexedDepartmentTokens];
+  if (!tokens.every(token => allTokens.some(value => value.startsWith(token))) &&
+      !tokens.every(token => allTokens.some(value => value.includes(token)))) return null;
 
   const normalizedQuery = normalizedText(tokens.join(' '));
   const sourceExact = normalizedText(professor.name) === normalizedQuery;
@@ -2698,20 +3095,32 @@ function professorQueryScore(professor, tokens) {
 }
 
 function courseQueryScore(course, query, tokens) {
-  const code = normalizedCode(course.course_code);
+  const entry = state.indexes?.searchCourseByCode?.get(normalizedCourseCode(course.course_code));
+  const code = entry?.code || normalizedCode(course.course_code);
   const queryCode = normalizedCode(query);
-  const titleWords = titleTokens(course);
-  const departmentWords = queryTokens((courseMetadata(course)?.departments || []).join(' '));
-  const searchableWords = [...queryTokens(course.course_code), ...titleWords, ...departmentWords];
+  const titleWords = entry?.titleWords || titleTokens(course);
+  const searchableWords = entry?.tokens || [...queryTokens(course.course_code), ...titleWords, ...queryTokens((courseMetadata(course)?.departments || []).join(' '))];
   if (queryCode && code === queryCode) return 0;
   if (queryCode && code.startsWith(queryCode)) return 1;
   const prefixMatch = tokens.every(token => searchableWords.some(word => word.startsWith(token)));
   const substringMatch = tokens.every(token => searchableWords.some(word => word.includes(token)));
-  if (!prefixMatch && (tokens.length <= 2 || !substringMatch)) return null;
+  if (!prefixMatch && !substringMatch) return null;
   const normalizedQuery = normalizedText(query);
-  if ([...(course.titles || []), courseTitle(course)].some(title => normalizedText(title) === normalizedQuery)) return 2;
+  if ((entry?.titles || [...(course.titles || []), courseTitle(course)]).some(title => normalizedText(title) === normalizedQuery)) return 2;
   if (prefixMatch) return 3;
   return 5;
+}
+
+function intersectSearchIndex(index, tokens) {
+  let matches = null;
+  for (const token of tokens) {
+    const values = index.get(token) || [];
+    if (!values.length) return [];
+    const current = new Set(values);
+    matches = matches ? [...matches].filter(entry => current.has(entry)) : [...current];
+    if (!matches.length) return [];
+  }
+  return matches || [];
 }
 
 function searchResults(mode, query) {
@@ -2719,15 +3128,28 @@ function searchResults(mode, query) {
   if (!tokens.length || state.dataStatus !== 'ready') return [];
 
   if (mode === 'courses') {
-    return state.courses
-      .map(course => ({ type: 'course', course, score: courseQueryScore(course, query, tokens) }))
+    const indexes = state.indexes;
+    let candidates = indexes
+      ? intersectSearchIndex(indexes.searchCourseSubstrings, tokens)
+      : state.courses.map(course => ({ type: 'course', course }));
+    const queryCode = normalizedCode(query);
+    if (indexes && queryCode) {
+      const codeMatches = indexes.searchCourseCodePrefixes.get(queryCode) || [];
+      if (codeMatches.length) candidates = [...new Set([...candidates, ...codeMatches])];
+    }
+    return candidates
+      .map(entry => ({ type: 'course', course: entry.course, score: courseQueryScore(entry.course, query, tokens) }))
       .filter(result => result.score !== null)
       .sort((left, right) => left.score - right.score || left.course.course_code.localeCompare(right.course.course_code))
       .map(({ course }) => ({ type: 'course', course }));
   }
 
-  return state.professors
-    .map(professor => ({ type: 'professor', professor, score: professorQueryScore(professor, tokens) }))
+  const indexes = state.indexes;
+  const candidates = indexes
+    ? intersectSearchIndex(indexes.searchProfessorSubstrings, tokens)
+    : state.professors.map(professor => ({ type: 'professor', professor }));
+  return candidates
+    .map(entry => ({ type: 'professor', professor: entry.professor, score: professorQueryScore(entry.professor, tokens) }))
     .filter(result => result.score !== null)
     .sort((left, right) => left.score - right.score || left.professor.name.localeCompare(right.professor.name))
     .map(({ professor }) => ({ type: 'professor', professor }));
@@ -2735,26 +3157,23 @@ function searchResults(mode, query) {
 
 function resultText(result) {
   if (result.type === 'course') {
-    const titles = courseTitles(result.course);
-    const departments = courseMetadata(result.course)?.departments || [];
     const requirement = getPrerequisiteIndicator(courseMetadata(result.course));
     const requirementText = requirement ? ` · ${requirement.label}` : '';
     return {
       heading: result.course.course_code,
-      detail: titles.length > 1
-        ? `${titles.length} source-listed title variants${departments.length ? ` · ${departments.join(', ')}` : ''}${requirementText}`
-        : [courseTitle(result.course), departments.join(', ')].filter(Boolean).join(' · ') + requirementText
+      detail: (courseMetadata(result.course)?.officialTitle || courseTitle(result.course)) + requirementText
     };
   }
-  const aliases = aliasesFor(result.professor.name);
-  const aliasText = aliases.length ? `Search alias: ${aliases.join(', ')}` : '';
+
   const departmentInfo = professorDepartmentInfo(result.professor);
   const departmentText = departmentInfo.displayed.length
     ? departmentInfo.displayed.join(' · ')
     : 'Department not available';
   return {
-    heading: formatInstructorName(result.professor.name, result.professor),
-    detail: [aliasText, departmentText].filter(Boolean).join(' · ')
+    heading: preferredProfessorDisplayName(result.professor.name, result.professor),
+    detail: departmentInfo.displayed.length
+      ? `${departmentInfo.source === 'official' ? 'Department' : 'Source-listed teaching departments'}: ${departmentText}`
+      : departmentText
   };
 }
 
@@ -3087,7 +3506,8 @@ function compactTermList(terms) {
 
 function courseRows(code) {
   const normalized = normalizedCourseCode(code);
-  return state.offerings.filter(row => normalizedCourseCode(row.course_code) === normalized);
+  return state.indexes?.offeringsByCourse?.get(normalized) ||
+    state.offerings.filter(row => normalizedCourseCode(row.course_code) === normalized);
 }
 
 function courseTitlesForScope(course) {
@@ -3107,6 +3527,7 @@ function courseTitlesForScope(course) {
 }
 
 function verifiedGradeDistributions(code) {
+  if (state.indexes?.gradesByCourse) return state.indexes.gradesByCourse.get(normalizedCourseCode(code)) || [];
   const valid = state.gradeDistributions.filter(distribution => {
     if (distribution.course_code !== code ||
         distribution.verification_status !== 'verified' ||
@@ -3359,6 +3780,7 @@ function courseCatalogUrl(course) {
 function catalogRecordFor(courseCode) {
   const key = normalizedCourseCode(courseCode);
   if (!key) return null;
+  if (state.indexes?.catalogByCode) return state.indexes.catalogByCode.get(key) || null;
   return state.catalogRecords.find(record => normalizedCourseCode(
     record?.courseCode || record?.course_code
   ) === key) || null;
@@ -3423,18 +3845,67 @@ function prerequisiteIndicatorIcon(kind) {
   return '<svg class="course-requirement-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 10.5v5.2M12 7.8v.2"/></svg>';
 }
 
+function parseRequirementCoursework(value, label = '') {
+  const source = String(value || '').replace(/\s+/g, ' ').trim();
+  const codePattern = /\b[A-Z]{2,6}\s+\d{4}[A-Z]?\b/gi;
+  const matches = [...source.matchAll(codePattern)];
+  const courses = distinct(matches.map(match => match[0].replace(/\s+/g, ' ').toUpperCase()));
+  const connectors = matches.slice(1).map((match, index) => source.slice(
+    matches[index].index + matches[index][0].length,
+    match.index
+  )).join(' ');
+  const hasAnd = /\band\b/i.test(connectors);
+  const hasOr = /\bor\b/i.test(connectors);
+  const logic = courses.length < 2 ? null : hasOr && !hasAnd ? 'OR' : 'AND';
+  const withoutCodes = source.replace(codePattern, ' ')
+    .replace(new RegExp(`^${label}s?\\s*:\\s*`, 'i'), '')
+    .replace(/\b(?:either|one of)\b/gi, ' ')
+    .replace(/\b(?:and|or)\b(?=\s+with\b)/gi, ' ')
+    .replace(/^\s*(?:and|or)\s+/i, '')
+    .replace(/\s*[,;]\s*/g, ' ')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/^[\s,;:]+|[\s,;:]+$/g, '')
+    .trim();
+  const additional = withoutCodes.toLowerCase() === 'completion of' ? '' : withoutCodes;
+  return { courses, logic, additional };
+}
+
+function renderRequirementCoursework(section, emptyText) {
+  if (!section.courses.length) return `<span class="course-requirement-empty">${escapeHtml(emptyText)}</span>`;
+  const logic = section.logic
+    ? `<span class="course-requirement-logic" aria-label="${section.logic === 'OR' ? 'Choose one course' : 'Complete all courses'}">${section.logic}</span>`
+    : '';
+  return `<span class="course-requirement-coursework">${logic}<span class="course-requirement-chips">${section.courses.map(code => `<span class="course-requirement-chip">${escapeHtml(code)}</span>`).join('')}</span></span>`;
+}
+
 function renderCourseRequirementIndicator(course, idPrefix = 'course') {
   const metadata = courseMetadata(course);
   const indicator = getPrerequisiteIndicator(metadata);
   if (!indicator) return '';
   const requirements = courseRequirementsMetadata(course);
   const popoverId = `${idPrefix}-requirements-${normalizedCourseCode(course.course_code).toLowerCase()}`;
-  const explanation = indicator.icon === 'check-circle'
-    ? 'No prerequisites are listed in the applicable UNG catalog.'
-    : requirements.text || requirements.restrictions.join(' ') || 'See the catalog entry for applicable enrollment requirements.';
+  const prerequisites = parseRequirementCoursework(metadata?.prerequisites, 'prerequisite');
+  const corequisites = parseRequirementCoursework(metadata?.corequisites, 'corequisite');
+  const additional = distinct([
+    prerequisites.additional,
+    corequisites.additional,
+    ...requirements.restrictions
+  ].filter(Boolean));
+  const catalogUrl = metadata?.catalogUrl || CATALOG_INDEX_URL;
+  const catalogLabel = metadata?.catalogUrl ? 'View Course Catalog' : 'View UNG Catalog';
+  const titleId = `${popoverId}-title`;
+  const prerequisiteContent = indicator.icon === 'check-circle'
+    ? '<span class="course-requirement-empty">No prerequisites are listed for this course.</span>'
+    : renderRequirementCoursework(prerequisites, 'No specific prerequisite coursework is listed.');
   return `<span class="course-requirement-wrap">
     <button type="button" class="course-requirement-indicator" style="--requirement-color:${indicator.color}" aria-expanded="false" aria-controls="${popoverId}">${prerequisiteIndicatorIcon(indicator.icon)}<span>${indicator.label}</span></button>
-    <span class="course-requirement-popover" id="${popoverId}" role="status" hidden>${escapeHtml(explanation)}</span>
+    <span class="course-requirement-popover" id="${popoverId}" role="dialog" aria-labelledby="${titleId}" tabindex="-1" hidden>
+      <span class="course-requirement-header"><strong id="${titleId}">Course Requirements</strong><button type="button" class="course-requirement-close" data-close-course-requirements aria-label="Close course requirements">&times;</button></span>
+      <span class="course-requirement-section"><strong>Prerequisites</strong>${prerequisiteContent}</span>
+      ${additional.length ? `<span class="course-requirement-section"><strong>Additional requirements</strong><span class="course-requirement-additional">${additional.map(item => `<span>${escapeHtml(item)}</span>`).join('')}</span></span>` : ''}
+      ${corequisites.courses.length ? `<span class="course-requirement-section"><strong>Corequisites</strong>${renderRequirementCoursework(corequisites, 'No specific corequisite coursework is listed.')}</span>` : ''}
+      <a class="course-requirement-catalog" href="${escapeHtml(catalogUrl)}" target="_blank" rel="noopener noreferrer">${catalogLabel} ${externalArrowIcon()}</a>
+    </span>
   </span>`;
 }
 
@@ -3788,7 +4259,7 @@ function professorRoute(name) {
   if (discoveryState.active) {
     return buildGuidedProfessorRoute({
       name,
-      courseCode: state.professorSelectedCourse || discoveryState.courseCode || '',
+      courseCode: state.professorSelectedCourse || '',
       term: state.selectedTerm,
       tab: state.professorActiveTab
     });
@@ -3875,6 +4346,7 @@ function setPage(page, headingSelector, options = {}) {
     }
   }
   if (journalPage) journalPage.hidden = page !== 'journal';
+  document.getElementById('policyPage').hidden = page !== 'policy';
   coursePage.hidden = page !== 'course';
   professorPage.hidden = page !== 'professor';
   demoPage.hidden = page !== 'demo';
@@ -3883,7 +4355,7 @@ function setPage(page, headingSelector, options = {}) {
   document.body.classList.toggle('home-view', page === 'home');
   document.body.classList.toggle('about-view', page === 'about');
   document.body.classList.toggle('journal-view', page === 'journal');
-  document.body.classList.toggle('guided-view', guided || discoveryState.active);
+  document.body.classList.toggle('guided-view', guided || (discoveryState.active && page === 'guided'));
   if (homeShowcase) {
     state.showcase.visible = page === 'home';
     refreshShowcasePlayback();
@@ -3902,6 +4374,7 @@ function setPage(page, headingSelector, options = {}) {
     document.title = PRODUCT_CONFIG.productName;
   }
   renderGuidedDiscovery();
+  if (guidedDiscovery && page !== 'guided') guidedDiscovery.hidden = true;
   if (!preserveScroll) window.scrollTo(0, 0);
   if (headingSelector) {
     requestAnimationFrame(() => {
@@ -4024,6 +4497,8 @@ function openResults(mode, query) {
 
 function renderResultsPage(focusHeading = false) {
   const prerequisiteFilter = document.getElementById('resultsPrerequisiteFilter');
+  const prerequisiteField = prerequisiteFilter?.closest('.results-filter');
+  if (prerequisiteField) prerequisiteField.hidden = state.resultsMode !== 'courses';
   if (prerequisiteFilter) prerequisiteFilter.value = state.prerequisiteFilter;
   const allResults = searchResults(state.resultsMode, state.resultsQuery).filter(result => {
     if (state.resultsMode !== 'courses' || state.prerequisiteFilter === 'all') return true;
@@ -4067,6 +4542,7 @@ function selectFullResult(result) {
 }
 
 function professorCourses(name) {
+  if (state.indexes?.coursesByProfessor) return state.indexes.coursesByProfessor.get(name) || [];
   return state.courses
     .filter(course => courseRows(course.course_code).some(row => instructorName(row) === name))
     .sort((left, right) => left.course_code.localeCompare(right.course_code));
@@ -4089,7 +4565,7 @@ function resolveCommonDistributionPopulation(candidateSets, requested = state.se
 function professorCourseDistribution(professorName, courseCode, { term = 'all', population = '' } = {}) {
   const distributions = verifiedGradeDistributions(courseCode).filter(distribution =>
     typeof distribution.instructor_name === 'string' && distribution.instructor_name.trim() === professorName);
-  const selectedPopulation = resolveDistributionPopulation(distributions, population || state.selectedPopulation);
+  const selectedPopulation = resolveDistributionPopulation(distributions, population);
   if (!selectedPopulation) return null;
   const matching = distributions.filter(distribution =>
     distribution.population_scope === selectedPopulation && distributionMatchesScope(distribution, professorName, term));
@@ -4101,7 +4577,7 @@ function professorWideDistribution(professorName, courses, { term = 'all', popul
   const distributions = courses.flatMap(course => verifiedGradeDistributions(course.course_code)
     .filter(distribution =>
       typeof distribution.instructor_name === 'string' && distribution.instructor_name.trim() === professorName));
-  const selectedPopulation = resolveDistributionPopulation(distributions, population || state.selectedPopulation);
+  const selectedPopulation = resolveDistributionPopulation(distributions, population);
   if (!distributions.length || !selectedPopulation || !distributions.every(completeGradeCounts)) return null;
   const populationMatches = distributions.filter(distribution => distribution.population_scope === selectedPopulation && distributionMatchesScope(distribution, professorName, term));
   if (!populationMatches.length) return null;
@@ -4117,7 +4593,10 @@ function professorWideDistribution(professorName, courses, { term = 'all', popul
 }
 
 function professorCourseChip(course, professorName, selected) {
-  const distribution = professorCourseDistribution(professorName, course.course_code);
+  const distribution = professorCourseDistribution(professorName, course.course_code, {
+    term: state.selectedTerm,
+    population: state.selectedPopulation
+  });
   const totals = distribution ? gradeOutcomeTotals(distribution) : null;
   const titles = courseTitles(course);
   const title = courseMetadata(course)?.officialTitle || courseTitle(course);
@@ -4130,7 +4609,7 @@ function professorCourseChip(course, professorName, selected) {
   const requirement = getPrerequisiteIndicator(courseMetadata(course));
   const titleDetail = titles.length > 1 ? `Source-listed titles: ${titles.join(' · ')}` : title;
   return `<button type="button" class="professor-course-chip" data-course-code="${escapeHtml(course.course_code)}" aria-pressed="${String(selected)}" aria-label="${escapeHtml(accessibleLabel)}" title="${escapeHtml(titleDetail)}">
-    <span class="professor-course-chip-code">${escapeHtml(course.course_code)}</span>
+    <span class="professor-course-chip-code">${escapeHtml(course.course_code)}</span><span class="professor-course-chip-title">${escapeHtml(title)}</span>
     ${requirement ? `<span class="professor-course-chip-requirement" style="color:${requirement.color}">${prerequisiteIndicatorIcon(requirement.icon)}${escapeHtml(requirement.label)}</span>` : ''}
     ${gpaLabel ? `<span class="professor-course-chip-gpa">${escapeHtml(gpaLabel)}</span>` : ''}
      ${spark}
@@ -4138,7 +4617,10 @@ function professorCourseChip(course, professorName, selected) {
 }
 
 function professorCourseMobileRecord(course, professorName, selected, index) {
-  const distribution = professorCourseDistribution(professorName, course.course_code);
+  const distribution = professorCourseDistribution(professorName, course.course_code, {
+    term: state.selectedTerm,
+    population: state.selectedPopulation
+  });
   const totals = distribution ? gradeOutcomeTotals(distribution) : null;
   const rows = professorOfferingRows(professorName, course.course_code);
   const departments = courseMetadata(course)?.departments || [];
@@ -4147,7 +4629,7 @@ function professorCourseMobileRecord(course, professorName, selected, index) {
   const detailId = `professor-course-detail-${course.course_code.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}-${index}`;
   const expansionKey = `${professorName}|${course.course_code}`;
   const expanded = state.expandedProfessorCourseRecords.has(expansionKey);
-  const gpa = totals?.gpa == null ? 'Unavailable' : totals.gpa.toFixed(2);
+  const gpa = totals?.gpa == null ? '' : `GPA ${totals.gpa.toFixed(2)}`;
   const gradeSummary = distribution && totals?.outcomes
     ? `<dl class="mobile-grade-grid">${GRADE_ORDER.map(grade => `<div><dt>${grade}</dt><dd>${((distribution.counts[grade] / totals.outcomes) * 100).toFixed(1)}%</dd></div>`).join('')}</dl>`
     : '<p class="mobile-grade-unavailable">Grade distribution unavailable for this course.</p>';
@@ -4157,7 +4639,7 @@ function professorCourseMobileRecord(course, professorName, selected, index) {
         <span class="professor-course-mobile-code">${escapeHtml(course.course_code)}</span>
         <span class="professor-course-mobile-title">${escapeHtml(courseMetadata(course)?.officialTitle || courseTitle(course))}</span>
       </button>
-      <span class="professor-mobile-record-gpa">${escapeHtml(gpa)}</span>
+      ${gpa ? `<span class="professor-mobile-record-gpa">${escapeHtml(gpa)}</span>` : ''}
       <button type="button" class="professor-course-expand" data-professor-expansion-key="${escapeHtml(expansionKey)}" aria-expanded="${String(expanded)}" aria-controls="${detailId}" aria-label="${expanded ? 'Hide' : 'Show'} ${escapeHtml(course.course_code)} teaching record details"><span aria-hidden="true">›</span></button>
     </div>
     <div class="professor-mobile-record-detail" id="${detailId}"${expanded ? '' : ' hidden'}>
@@ -4171,11 +4653,33 @@ function professorCourseMobileRecord(course, professorName, selected, index) {
   </div>`;
 }
 
+function selectProfessorCourseContext(courseCode) {
+  const normalized = courseCode ? normalizedCourseCode(courseCode) : '';
+  const validCourses = state.currentProfessor ? professorCourses(state.currentProfessor.name) : [];
+  const selected = validCourses.find(course => normalizedCourseCode(course.course_code) === normalized);
+  state.professorSelectedCourse = selected?.course_code || '';
+  if (!state.professorSelectedCourse) {
+    state.selectedTerm = 'all';
+    state.selectedPopulation = '';
+    state.populationExplicit = false;
+    syncProfessorContextState({ courseCode: '', term: 'all' });
+    return;
+  }
+  const validTerms = professorTerms(state.currentProfessor.name, state.professorSelectedCourse);
+  if (state.selectedTerm !== 'all' && !validTerms.includes(state.selectedTerm)) state.selectedTerm = 'all';
+  const validPopulations = professorPopulationScopes(state.currentProfessor.name, state.professorSelectedCourse);
+  if (!validPopulations.includes(state.selectedPopulation)) {
+    state.selectedPopulation = validPopulations.length === 1 ? validPopulations[0] : '';
+    state.populationExplicit = false;
+  }
+  syncProfessorContextState({ courseCode: state.professorSelectedCourse, term: state.selectedTerm });
+}
+
 function renderProfessorPage(focusHeading = false, preserveScroll = false) {
   const professor = state.currentProfessor;
   if (!professor) return;
   restoreActualProfessorSurface();
-  document.getElementById('professorName').textContent = formatInstructorName(professor.name, professor);
+  document.getElementById('professorName').textContent = preferredProfessorDisplayName(professor.name);
   const professorNavigatorButton = document.getElementById('professorNavigatorButton');
   if (professorNavigatorButton) {
     professorNavigatorButton.dataset.navigatorType = 'professor';
@@ -4184,9 +4688,6 @@ function renderProfessorPage(focusHeading = false, preserveScroll = false) {
   }
   const departmentInfo = professorDepartmentInfo(professor);
   const departmentNode = document.getElementById('professorDepartment');
-  const departmentLabel = departmentInfo.source === 'official'
-    ? 'Department'
-    : departmentInfo.displayed.length === 1 ? 'Teaching Department' : 'Teaching Departments';
   departmentNode.hidden = !departmentInfo.displayed.length;
   departmentNode.textContent = departmentInfo.displayed.length
     ? departmentInfo.displayed.join(' · ')
@@ -4216,7 +4717,7 @@ function renderProfessorPage(focusHeading = false, preserveScroll = false) {
   const mobileRecords = list.closest('.professor-course-picker')?.querySelector('.professor-mobile-records');
   if (mobileRecords) {
     mobileRecords.innerHTML = courses.length
-      ? visibleCourses.map((course, index) => professorCourseMobileRecord(course, professor.name, course.course_code === state.professorSelectedCourse, index)).join('')
+      ? `<button type="button" class="professor-course-mobile-select all-courses-mobile-select" data-course-code="" aria-pressed="${String(!state.professorSelectedCourse)}"><span class="professor-course-mobile-code">All Courses</span><span class="professor-course-mobile-title">Professor-wide overview</span></button>${visibleCourses.map((course, index) => professorCourseMobileRecord(course, professor.name, course.course_code === state.professorSelectedCourse, index)).join('')}`
       : '<p class="professor-course-empty">No recorded course records are available.</p>';
   }
   const courseCount = document.getElementById('professorCourseCount');
@@ -4224,34 +4725,7 @@ function renderProfessorPage(focusHeading = false, preserveScroll = false) {
   const moreCourses = document.getElementById('professorShowAllCourses');
   moreCourses.hidden = courses.length <= visibleLimit;
   moreCourses.textContent = state.professorCoursesExpanded ? 'Show Fewer Courses' : `Show All ${courses.length} Courses`;
-  const contextCode = document.getElementById('professorSelectedCourseCode');
-  const contextTitle = document.getElementById('professorSelectedCourseTitle');
-  const contextTerms = document.getElementById('professorSelectedCourseTerms');
-  const contextDepartment = document.getElementById('professorSelectedCourseDepartment');
-  const context = contextCode.closest('.professor-course-context');
-  if (selectedCourse) {
-    if (context) context.hidden = false;
-    const titles = courseTitles(selectedCourse);
-    const selectedCourseDepartments = courseMetadata(selectedCourse)?.departments || [];
-    contextCode.textContent = selectedCourse.course_code;
-    contextTitle.hidden = false;
-    contextTitle.textContent = courseMetadata(selectedCourse)?.officialTitle || courseTitle(selectedCourse);
-    contextTitle.title = titles.length > 1 ? `Source-listed titles: ${titles.join(' · ')}` : contextTitle.textContent;
-    contextDepartment.hidden = !selectedCourseDepartments.length;
-    contextDepartment.textContent = selectedCourseDepartments.length
-      ? `Department: ${selectedCourseDepartments.join(' · ')}`
-      : '';
-  } else {
-    if (context) context.hidden = true;
-    contextCode.textContent = 'All Courses';
-    contextTitle.hidden = true;
-    contextTitle.textContent = '';
-    contextTitle.title = '';
-    contextDepartment.hidden = true;
-    contextDepartment.textContent = '';
-  }
-  contextTerms.hidden = true;
-  contextTerms.textContent = '';
+  renderProfessorScope(selectedCourse);
   const professorRows = selectedCourse
     ? professorOfferingRows(professor.name, selectedCourse.course_code)
     : professorOfferingRows(professor.name);
@@ -4286,7 +4760,7 @@ function renderProfessorPage(focusHeading = false, preserveScroll = false) {
   ]);
   list.querySelectorAll('.professor-course-chip').forEach(button => {
     button.addEventListener('click', () => {
-      state.professorSelectedCourse = button.dataset.courseCode;
+      selectProfessorCourseContext(button.dataset.courseCode);
       updateProfessorRoute(true);
       renderProfessorPage(false, true);
       document.querySelector('.professor-course-chip[aria-pressed="true"]')?.focus();
@@ -4294,7 +4768,7 @@ function renderProfessorPage(focusHeading = false, preserveScroll = false) {
   });
   mobileRecords?.querySelectorAll('.professor-course-mobile-select').forEach(button => {
     button.addEventListener('click', () => {
-      state.professorSelectedCourse = button.dataset.courseCode;
+      selectProfessorCourseContext(button.dataset.courseCode);
       updateProfessorRoute(true);
       renderProfessorPage(false, true);
       document.querySelector('.professor-course-mobile-select[aria-pressed="true"]')?.focus();
@@ -4306,6 +4780,7 @@ function renderProfessorPage(focusHeading = false, preserveScroll = false) {
     document.getElementById('professorShowAllCourses')?.focus();
   };
   renderProfessorDashboard();
+  void refreshRemoteReviewsForCourse();
   syncProfessorPinButton();
   renderNavigatorPins();
   if (focusHeading) setPage('professor', '#professorName', { preserveScroll, guided: discoveryState.active });
@@ -4346,7 +4821,12 @@ function renderProfessorDashboard() {
     experiencePanel.innerHTML = renderProfessorExperiencePanel(professor.name, '', state.selectedTerm);
   } else {
     dashboardTitle.textContent = 'Course-Specific Evidence';
-    gpaPanel.innerHTML = renderProfessorGpaPanel(professor.name, course.course_code);
+    const terms = distinct(professorOfferingRows(professor.name, course.course_code).map(row => row.term).filter(term => term && (state.selectedTerm === 'all' || term === state.selectedTerm)));
+    gpaPanel.innerHTML = renderProfessorGpaPanel(professor.name, course.course_code) + `<section class="instructor-section"><h2 class="section-heading">Recorded teaching terms</h2>${terms.map(term => {
+      const distribution = professorCourseDistribution(professor.name, course.course_code, { term, population: state.selectedPopulation });
+      const totals = gradeOutcomeTotals(distribution);
+      return `<details><summary>${escapeHtml(term)}</summary><p>GPA: ${totals.gpa?.toFixed(2) ?? 'Unavailable'}. Reported outcomes: ${distribution ? totals.outcomes : 'Unavailable'}.</p></details>`;
+    }).join('') || 'No recorded terms available.'}</section>`;
     experiencePanel.innerHTML = renderProfessorExperiencePanel(professor.name, course.course_code, state.selectedTerm);
   }
   document.querySelectorAll('.professor-tabs [role="tab"]').forEach(tab => {
@@ -4358,12 +4838,15 @@ function renderProfessorDashboard() {
   gpaPanel.hidden = state.professorActiveTab !== 'gpa';
   experiencePanel.hidden = state.professorActiveTab !== 'experience';
   const pickerMount = document.querySelector('.professor-panel:not([hidden]) .professor-course-picker-mount');
-  if (pickerHost && pickerMount) pickerMount.appendChild(pickerHost);
+  if (pickerHost) {
+    const target = state.professorActiveTab === 'gpa' ? gpaPanel : pickerMount || document.getElementById('professorCoursePickerAnchor');
+    target.appendChild(pickerHost);
+  }
 }
 
 function updateProfessorRoute(push = false) {
   const route = state.demoProfessorId
-    ? demoProfessorRoute(state.demoProfessorId, state.professorActiveTab)
+    ? demoProfessorRoute(state.demoProfessorId, state.professorActiveTab, state.demoCourseSelected)
     : state.currentProfessor ? professorRoute(state.currentProfessor.name) : '';
   if (!route) return;
   if (currentRouteUrl() !== route) {
@@ -4438,6 +4921,7 @@ function updateCourseFilters() {
     );
   }
 
+  if (reviewModal.classList.contains('open')) return;
   const reviewInstructor = document.getElementById('reviewInstructor');
   reviewInstructor.innerHTML = '<option value="">Select Instructor</option>' +
     instructors.named.map(name => `<option value="${escapeHtml(name)}">${escapeHtml(formatInstructorName(name))}</option>`).join('') +
@@ -4784,12 +5268,139 @@ function aggregateExperienceReviews(reviews = []) {
   const responseCount = validReviews.length;
   return {
     reviews: validReviews,
+    verifiedReviews: validReviews.filter(review => review.source === 'api').length,
     responseCount,
     quality: responseCount ? qualityTotal / responseCount : null,
     difficulty: responseCount ? difficultyTotal / responseCount : null,
     wouldTakeAgain: responseCount ? wouldTakeAgainYes / responseCount * 100 : null,
     ratings
   };
+}
+
+async function frontendApiRequest(path, { method = 'GET', body = null, session = false } = {}) {
+  if (!FRONTEND_API_CONFIG.enabled || (state.dataSource !== 'api' && path !== '/api/v1/frontend/bootstrap')) throw new Error('The local academic API is not active.');
+  const url = new URL(path, FRONTEND_API_CONFIG.baseUrl);
+  const endpoints = { GET: ['/api/v1/frontend/bootstrap', '/api/v1/reviews'], POST: ['/api/v1/local/auth/session', '/api/v1/reviews'] };
+  if (url.origin !== FRONTEND_API_CONFIG.baseUrl || !endpoints[method]?.includes(url.pathname)) throw new Error('Unsupported local API destination.');
+  const headers = { Accept: 'application/json' };
+  const token = session ? state.apiSessionToken : FRONTEND_API_CONFIG.token;
+  if (!token) throw new Error('A local authenticated session is required.');
+  headers.Authorization = `Bearer ${token}`;
+  if (body !== null) headers['Content-Type'] = 'application/json';
+  const response = await fetch(url, {
+    redirect: 'error',
+    method,
+    headers,
+    body: body === null ? undefined : JSON.stringify(body)
+  });
+  let payload = null;
+  try { payload = await response.json(); } catch { /* preserve the HTTP failure below */ }
+  if (!response.ok) {
+    const message = payload?.error?.message || `Local academic API request failed (HTTP ${response.status}).`;
+    const error = new Error(message);
+    error.code = payload?.error?.code || 'api_request_failed';
+    error.status = response.status;
+    if (response.status === 429) error.retrySeconds = Number(response.headers.get('Retry-After')) || 1;
+    throw error;
+  }
+  return payload;
+}
+
+async function ensureFrontendApiSession() {
+  if (state.apiSessionToken) return state.apiSessionToken;
+  if (!FRONTEND_API_CONFIG.localAuth || !FRONTEND_API_CONFIG.userId) {
+    throw new Error('Local authenticated review submissions are not configured for this page.');
+  }
+  const payload = await frontendApiRequest('/api/v1/local/auth/session', {
+    method: 'POST',
+    body: { userId: FRONTEND_API_CONFIG.userId }
+  });
+  const token = payload?.data?.sessionToken;
+  if (typeof token !== 'string' || !token) throw new Error('The local academic session could not be started.');
+  state.apiSessionToken = token;
+  return token;
+}
+
+function apiReviewToLocalEntry(review, courseCode) {
+  const rows = courseRows(courseCode);
+  const instructor = review.professorId && rows.find(row => row.professor_id === review.professorId && row.identity_status === 'verified');
+  const term = review.termId && rows.find(row => row.term_id === review.termId);
+  return {
+    id: `api-${review.reviewId}`,
+    source: 'api',
+    timestamp: review.publishedMonth || review.createdAt || new Date().toISOString(),
+    courseCode,
+    dataScope: 'actual',
+    instructor: instructor ? instructorName(instructor) : '',
+    term: term?.term || review.termCode || 'all',
+    quality: review.quality,
+    difficulty: review.difficulty,
+    again: review.wouldTakeAgain === true ? 'Yes' : review.wouldTakeAgain === false ? 'No' : '',
+    grade: review.selfReportedGrade || '',
+    mood: review.mood || null,
+    text: review.reviewText || '',
+    categories: [],
+    helpful: review.helpfulCount || 0
+  };
+}
+
+function remoteScopeQuery(courseCode, professorName, term, population) {
+  if (state.dataSource !== 'api' || population || (!courseCode && !professorName)) return '';
+  const query = new URLSearchParams();
+  const course = courseCode && state.courses.find(item => item.course_code === courseCode);
+  if (courseCode && !course?.course_id) return '';
+  if (course) query.set('courseId', course.course_id);
+  const rows = professorName ? professorOfferingRows(professorName, courseCode) : courseRows(courseCode);
+  if (professorName) {
+    const ids = distinct(rows.filter(row => row.identity_status === 'verified').map(row => row.professor_id).filter(Boolean));
+    if (ids.length !== 1) return '';
+    query.set('professorId', ids[0]);
+  }
+  if (term && term !== 'all') {
+    const ids = distinct(rows.filter(row => row.term === term).map(row => row.term_id).filter(Boolean));
+    if (ids.length !== 1) return '';
+    query.set('termId', ids[0]);
+  }
+  return query.toString();
+}
+
+function activeRemoteScope() {
+  return state.currentProfessor
+    ? remoteScopeQuery(state.professorSelectedCourse, state.currentProfessor.name, state.selectedTerm, state.selectedPopulation)
+    : remoteScopeQuery(state.currentCourse?.course_code, state.selectedInstructor === 'all' ? '' : state.selectedInstructor, state.selectedTerm, state.selectedPopulation);
+}
+
+async function refreshRemoteReviewsForCourse() {
+  const key = activeRemoteScope();
+  const cache = state.reviewScopes;
+  if (!key || cache.has(key)) return;
+  cache.set(key, null);
+  try {
+    const payload = await frontendApiRequest(`/api/v1/reviews?${key}`);
+    if (state.reviewScopes !== cache || !cache.has(key)) return;
+    const { statistics, reviews } = payload.data;
+    const entries = reviews.map(review => {
+      const course = state.courses.find(item => item.course_id === review.courseId);
+      return course ? apiReviewToLocalEntry(review, course.course_code) : null;
+    }).filter(Boolean);
+    const summary = aggregateExperienceReviews([]);
+    if (statistics?.available) {
+      Object.assign(summary, {
+        verifiedReviews: statistics.reviewCount, quality: statistics.averageQuality,
+        difficulty: statistics.averageDifficulty, wouldTakeAgain: statistics.wouldTakeAgainPercent,
+        ratings: statistics.ratings, responseCount: Object.values(statistics.ratings).reduce((sum, count) => sum + count, 0)
+      });
+    }
+    summary.reviews = entries;
+    cache.set(key, summary);
+    if (activeRemoteScope() !== key) return;
+    if (state.currentProfessor) renderProfessorDashboard();
+    else if (state.currentCourse) renderCoursePage(false, true);
+    renderNavigatorPins();
+  } catch {
+    cache.delete(key);
+    state.dataWarnings.push('Approved Student Experience records could not be loaded.');
+  }
 }
 
 function localReviewsForCurrentScope() {
@@ -4830,16 +5441,18 @@ function renderExperienceRatingBars(summary, { sample = false } = {}) {
 
 function renderExperienceSummary(summary, { includeProfessorPicker = false } = {}) {
   const hasTemporaryReviews = Boolean(summary.responseCount);
+  const hasVerifiedReviews = Boolean(summary.verifiedReviews);
   const quality = hasTemporaryReviews ? formatAcademicMetric(summary.quality, 1) : null;
+  const hasQuality = quality != null && quality !== 'N/A';
   const responseLabel = hasTemporaryReviews ? `${summary.responseCount} student ratings` : 'N/A';
   return `<div class="experience-summary${hasTemporaryReviews ? '' : ' is-unavailable'}" aria-label="${hasTemporaryReviews ? 'Temporary student experience summary; Overall Teaching Quality' : 'Student experience summary; Overall Teaching Quality'}">
     <article class="experience-score-card">
       ${renderProfilePrimaryMetric({
         value: quality,
-        scale: '/ 5',
+        scale: hasQuality ? '/ 5' : '',
         label: 'Quality',
         coverage: responseLabel,
-        ariaLabel: `Quality ${hasTemporaryReviews ? quality : 'N/A'} out of 5; ${responseLabel}`
+        ariaLabel: hasQuality ? `Quality ${quality} out of 5; ${responseLabel}` : 'Teaching quality unavailable'
       })}
       ${renderExperienceMetricStack({
         quality: hasTemporaryReviews ? summary.quality : null,
@@ -4847,14 +5460,14 @@ function renderExperienceSummary(summary, { includeProfessorPicker = false } = {
         difficulty: hasTemporaryReviews ? summary.difficulty : null,
         ariaLabel: hasTemporaryReviews ? 'Temporary student experience metrics' : 'Student experience metrics unavailable for this selection'
       })}
-      ${hasTemporaryReviews ? '<p class="experience-availability">Temporary demonstration results only. These reviews are local, not verified, and not published.</p>' : ''}
-      ${includeProfessorPicker ? '<div class="professor-course-picker-mount" id="professorCoursePickerMount"></div>' : ''}
+      ${hasTemporaryReviews ? `<p class="experience-availability">${hasVerifiedReviews ? 'Approved Student Experience results from the local academic service.' : 'Temporary demonstration results only. These reviews are local, not verified, and not published.'}</p>` : ''}
     </article>
     <article class="rating-distribution">
       <h3 class="card-title">Rating Distribution</h3>
       ${renderExperienceRatingBars(summary)}
       <p class="experience-availability">${hasTemporaryReviews ? 'Temporary demonstration results · counts reflect this selection.' : 'Temporary rating counts are unavailable for this selection.'}</p>
     </article>
+      ${includeProfessorPicker ? '<div class="professor-course-picker-mount" id="professorCoursePickerMountExperience"></div>' : ''}
   </div>`;
 }
 
@@ -4890,16 +5503,39 @@ function renderUnavailableExperiencePanel(message = 'Verified student experience
 }
 
 function renderProfessorExperiencePanel(professorName, courseCode = '', term = state.selectedTerm) {
-  const summary = aggregateExperienceReviews(localReviewsForProfessorScope(professorName, courseCode, term));
+  const summary = state.reviewScopes.get(activeRemoteScope()) || aggregateExperienceReviews(localReviewsForProfessorScope(professorName, courseCode, term));
   return `${renderExperienceSummary(summary, { includeProfessorPicker: true })}
     <section class="reviews-panel professor-reviews-panel" aria-labelledby="professor-reviews-title">
-      <div class="review-section-head"><h3 id="professor-reviews-title" class="card-title">Student Reviews</h3></div>
-      ${renderTemporaryReviewList(summary.reviews)}
+      <div class="review-section-head"><h3 id="professor-reviews-title" class="card-title">Student Reviews</h3>${reviewEntryAction("professorShareExperienceButton")}</div>
+      ${summary.reviews.length ? renderTemporaryReviewList(summary.reviews) : '<div class="review-empty-state"><strong>No approved student reviews available for this selection.</strong></div>'}
     </section>`;
 }
 
+const MOOD_CONFIG = Object.freeze({
+  happy: { label: 'Happy', asset: '/pngs/green smile.png' },
+  neutral: { label: 'Neutral', asset: '/pngs/yellow smile.png' },
+  sad: { label: 'Sad', asset: '/pngs/red smile.png' },
+  angry: { label: 'Angry', asset: '/pngs/angry smile.png' }
+});
+const ANGRY_MOOD_TRIGGER = /\b(frustrat(?:ed|ing|ion)|furious|angry|infuriating|upset)\b/i;
+function syncMoodPicker() {
+  const field = document.getElementById('reviewMood');
+  const unlocked = ANGRY_MOOD_TRIGGER.test(document.getElementById('reviewText').value);
+  if (!unlocked && field.value === 'angry') field.value = '';
+  experienceForm.querySelectorAll('[data-review-mood]').forEach(button => {
+    if (button.dataset.reviewMood === 'angry') {
+      if (button.hidden && unlocked) document.getElementById('moodNotice').textContent = 'Angry mood option available.';
+      if (!unlocked) document.getElementById('moodNotice').textContent = '';
+      button.hidden = !unlocked;
+    }
+    button.setAttribute('aria-pressed', String(field.value === button.dataset.reviewMood));
+  });
+}
 function renderStudentReviewCard(entry) {
-  const course = state.courses.find(item => item.course_code === entry.courseCode);
+  const mood = Object.hasOwn(MOOD_CONFIG, entry.mood) ? MOOD_CONFIG[entry.mood] : null;
+  const isApiReview = entry.source === 'api';
+  const isDemoReview = state.demoEntries.some(item => item.id === entry.id);
+  const course = isDemoReview ? demoCourseRecord() : state.courses.find(item => item.course_code === entry.courseCode);
   const quality = getReviewQualityVisual(entry.quality);
   const difficulty = getReviewDifficultyVisual(entry.difficulty);
   const takeAgain = getReviewTakeAgainVisual(entry.again);
@@ -4909,8 +5545,8 @@ function renderStudentReviewCard(entry) {
   const dateValue = Number.isNaN(submitted.getTime()) ? '' : submitted.toISOString();
   const categories = Array.isArray(entry.categories) ? entry.categories : [];
   const helpfulCount = Number.isFinite(Number(entry.helpful)) ? Number(entry.helpful) : 0;
-  return `<article class="review-card student-review-card temporary-review-card">
-    <header class="student-review-header">
+  return `<article class="review-card student-review-card${isApiReview ? '' : ' temporary-review-card'}">
+    ${mood ? `<div class="student-review-mood"><img src="${mood.asset}" alt=""><span>${mood.label}</span></div>` : ''}<div class="student-review-main"><header class="student-review-header">
       <div class="student-review-course">
         <div class="student-review-course-line"><strong class="student-review-code">${escapeHtml(entry.courseCode)}</strong>${course ? `<span class="student-review-title">${escapeHtml(courseTitle(course))}</span>` : ''}</div>
         <p class="student-review-context">${escapeHtml(displayInstructor(entry.instructor || UNLISTED_INSTRUCTOR))} · ${escapeHtml(entry.term)}</p>
@@ -4929,14 +5565,24 @@ function renderStudentReviewCard(entry) {
     </div>
     <footer class="student-review-footer">
       <button class="student-review-helpful${entry.helpfulByVisitor ? ' is-selected' : ''}" type="button" data-review-helpful="${escapeHtml(entry.id)}" aria-pressed="${entry.helpfulByVisitor ? 'true' : 'false'}" aria-label="${entry.helpfulByVisitor ? 'Remove helpful reaction' : 'Mark review helpful'}">${reviewThumbsUpIcon()}<span>Helpful</span><strong>${helpfulCount}</strong></button>
-      <p class="student-review-disclosure">Grades are self-reported and not independently verified. This temporary review stays local to this visit.</p>
-    </footer>
+      ${isDemoReview ? `<div class="student-review-owner-controls" aria-label="Temporary review controls"><button type="button" class="view-button" data-demo-review-edit="${escapeHtml(entry.id)}">Edit</button><button type="button" class="view-button" data-demo-review-withdraw="${escapeHtml(entry.id)}">Withdraw</button></div>` : ''}
+      <p class="student-review-disclosure">${isApiReview ? 'Grades are self-reported and not independently verified. This review was approved through the Student Experience moderation process.' : 'Grades are self-reported and not independently verified. This temporary review stays local to this visit.'}</p>
+    </footer></div>
   </article>`;
 }
 
 function renderTemporaryReviewList(reviews) {
   if (!reviews.length) return '<div class="review-empty-state"><strong>No temporary reviews yet.</strong><p>Share an experience to add a local demonstration review for this selection.</p></div>';
   return `<div class="review-list">${reviews.map(renderStudentReviewCard).join('')}</div>`;
+}
+
+function renderDemoReviewList() {
+  const mount = document.getElementById('demoReviewListMount');
+  if (!mount) return;
+  const reviews = state.demoEntries.filter(isValidTemporaryReview);
+  mount.innerHTML = reviews.length
+    ? `<section class="demo-simulated-reviews" aria-labelledby="demo-simulated-reviews-heading"><h3 id="demo-simulated-reviews-heading" class="card-title">Simulated reviews</h3><p class="source-note">These entries are temporary, local, and moderation-visible for demonstration testing only.</p>${renderTemporaryReviewList(reviews)}</section>`
+    : '<div class="review-empty-state demo-review-empty"><strong>No simulated reviews yet.</strong><p>Use “Simulate a review” to test the local Student Experience flow. Nothing is published or added to academic records.</p></div>';
 }
 
 function renderLegacyTemporaryReviewList(reviews) {
@@ -4959,15 +5605,14 @@ function renderLegacyTemporaryReviewList(reviews) {
 }
 
 function renderExperiencePanel() {
-  const reviews = localReviewsForCurrentScope();
-  const summary = aggregateExperienceReviews(reviews);
+  const summary = state.reviewScopes.get(activeRemoteScope()) || aggregateExperienceReviews(localReviewsForCurrentScope());
+  const reviews = summary.reviews;
 
   panelExperience.innerHTML = `
     ${renderExperienceSummary(summary)}
     <div class="course-filter-anchor" id="experienceFilterAnchor"></div>
-    <div class="feedback-controls">
+    <div class="feedback-controls">${state.reviewStatus ? `<span class="source-note" role="status">${escapeHtml(state.reviewStatus)}</span>` : ''}
       <span class="source-note">Showing ${escapeHtml(displayInstructor(state.selectedInstructor))} · ${escapeHtml(displayTerm(state.selectedTerm))}</span>
-      <button type="button" class="share-button" id="shareExperienceButton">Share Your Experience</button>
     </div>
     <div class="reviews-panel">
       <div class="review-section-head">
@@ -4979,10 +5624,11 @@ function renderExperiencePanel() {
               <option value="oldest" ${state.reviewSort === 'oldest' ? 'selected' : ''}>Oldest</option>
             </select>
           </label>
+          ${reviewEntryAction("shareExperienceButton")}
         </div>
       </div>
       <p class="source-note" style="margin-top:6px;margin-bottom:10px">Explore student feedback about workload, teaching style, attendance, and classroom expectations.</p>
-      ${renderTemporaryReviewList(summary.reviews)}
+      ${reviews.length ? renderTemporaryReviewList(reviews) : '<p class="review-empty-state">No approved student reviews available for this selection.</p>'}
     </div>`;
 
   document.getElementById('experienceSortFilter').addEventListener('change', event => {
@@ -4991,7 +5637,6 @@ function renderExperiencePanel() {
     updateRouteForCourse();
     document.getElementById('experienceSortFilter').focus();
   });
-  document.getElementById('shareExperienceButton').addEventListener('click', openReviewDialog);
 }
 
 function tableSortValue(record, key) {
@@ -5438,6 +6083,7 @@ function renderCoursePage(focusHeading = false, preserveScroll = false) {
   if (activeFilterAnchor && courseFilterToolbar) activeFilterAnchor.appendChild(courseFilterToolbar);
   renderInstructorTable();
   renderCompareTray();
+  void refreshRemoteReviewsForCourse(state.currentCourse);
   instructorSection.hidden = false;
   if (focusHeading) {
     setPage('course', '#courseProfileIdentity .course-title', { preserveScroll, guided: discoveryState.active });
@@ -5462,11 +6108,12 @@ function updateRouteForCourse(push = false) {
 
 function updateReviewTermOptions(selected = '') {
   const instructor = document.getElementById('reviewInstructor').value;
-  const terms = courseRows(state.currentCourse.course_code).filter(row => {
-    if (!instructor) return false;
-    return instructor === UNLISTED_INSTRUCTOR ? !instructorName(row) : instructorName(row) === instructor;
-  });
-  const available = sortTermRows(terms).map(item => item.term);
+  const available = state.reviewDemoMode
+    ? (DEMO_INSTRUCTORS.find(item => item.name === instructor)?.terms || [])
+    : sortTermRows(courseRows(activeReviewCourse()?.course_code).filter(row => {
+      if (!instructor) return false;
+      return instructor === UNLISTED_INSTRUCTOR ? !instructorName(row) : instructorName(row) === instructor;
+    })).map(item => item.term);
   const select = document.getElementById('reviewTerm');
   select.innerHTML = `<option value="">${instructor ? 'Select Term' : 'Select Instructor First'}</option>` +
     available.map(term => `<option value="${escapeHtml(term)}">${escapeHtml(term)}</option>`).join('');
@@ -5478,7 +6125,8 @@ function updateReviewContext() {
   const course = document.getElementById('reviewContextCourse');
   const instructor = document.getElementById('reviewContextInstructor');
   const instructorSelect = document.getElementById('reviewInstructor');
-  if (course && state.currentCourse) course.textContent = `${state.currentCourse.course_code} · ${courseTitle(state.currentCourse)}`;
+  const reviewCourse = activeReviewCourse();
+  if (course && reviewCourse) course.textContent = `${reviewCourse.course_code} · ${courseTitle(reviewCourse)}`;
   if (instructor) instructor.textContent = instructorSelect?.value
     ? displayInstructor(instructorSelect.value)
     : 'Choose an instructor';
@@ -5629,23 +6277,74 @@ function setupReviewCategorySelector() {
   renderReviewCategorySelector();
 }
 
-function openReviewDialog(event) {
-  if (!state.currentCourse) return;
-  state.reviewOpener = event.currentTarget;
+function localReviewSubmissionEnabled() {
+  return state.dataSource === 'api' && FRONTEND_API_CONFIG.enabled && FRONTEND_API_CONFIG.localAuth && Boolean(FRONTEND_API_CONFIG.userId);
+}
+
+function reviewEntryAction(id, demo = false) {
+  const enabled = demo || localReviewSubmissionEnabled();
+  return `<div class="review-entry-action"><button type="button" id="${id}" class="share-button" data-review-open${enabled ? '' : ` disabled aria-describedby="${id}-note"`}>Share Your Experience</button><span class="source-note" id="${id}-note" role="status">${enabled ? '' : 'Submissions are not yet available.'}</span></div>`;
+}
+
+function activeReviewCourse() {
+  if (isDemoSampleSurface() || state.demoProfessorId) return demoCourseRecord();
+  if (state.currentProfessor) return state.courses.find(item => item.course_code === state.professorSelectedCourse);
+  return state.currentCourse;
+}
+
+function openReviewDialog(event, entry = null) {
+  const demoMode = isDemoSampleSurface() || Boolean(state.demoProfessorId);
+  if (!demoMode && !localReviewSubmissionEnabled()) return;
+  if (!entry && ((state.demoProfessorId && !state.demoCourseSelected) || (state.currentProfessor && !state.professorSelectedCourse))) {
+    const note = document.getElementById(event.currentTarget.id + '-note');
+    note.textContent = 'Select a course under Courses Taught, then share your experience.';
+    const host = document.getElementById(state.demoProfessorId ? 'demoProfessorCoursePickerHost' : 'professorCoursePickerHost');
+    const choices = host.querySelectorAll('[data-course-code]:not([data-course-code=""]), a[href*="course="]');
+    [...choices].find(choice => choice.getClientRects().length)?.focus();
+    return;
+  }
+  if (!activeReviewCourse()) return;
+  state.reviewDemoMode = demoMode;
+  state.reviewEditingId = entry?.id || null;
+  state.reviewOpener = event?.currentTarget || document.activeElement;
   const courseInput = document.getElementById('reviewCourse');
-  courseInput.value = state.currentCourse.course_code;
+  const reviewCourse = activeReviewCourse();
+  courseInput.value = reviewCourse.course_code;
   reviewFormError.textContent = '';
   experienceForm.reset();
-  courseInput.value = state.currentCourse.course_code;
+  courseInput.value = reviewCourse.course_code;
   resetReviewRatingControls();
   resetReviewCategorySelector();
-  updateCourseFilters();
 
   const reviewInstructor = document.getElementById('reviewInstructor');
-  reviewInstructor.value = state.selectedInstructor === UNLISTED_INSTRUCTOR
-    ? UNLISTED_INSTRUCTOR
-    : state.selectedInstructor === 'all' ? '' : state.selectedInstructor;
-  updateReviewTermOptions(state.selectedTerm === 'all' ? '' : state.selectedTerm);
+  if (demoMode) {
+    reviewInstructor.innerHTML = '<option value="">Select Instructor</option>' + DEMO_INSTRUCTORS.map(item => `<option value="${escapeHtml(item.name)}">${escapeHtml(item.name)}</option>`).join('');
+    reviewInstructor.value = entry?.instructor || demoProfessorForId(state.demoProfessorId)?.name || '';
+  } else if (state.currentProfessor) {
+    reviewInstructor.replaceChildren(new Option(preferredProfessorDisplayName(state.currentProfessor.name), state.currentProfessor.name));
+  } else {
+    updateCourseFilters();
+    reviewInstructor.value = state.selectedInstructor === UNLISTED_INSTRUCTOR
+      ? UNLISTED_INSTRUCTOR
+      : state.selectedInstructor === 'all' ? '' : state.selectedInstructor;
+  }
+  updateReviewTermOptions(entry?.term || (!demoMode && state.selectedTerm !== 'all' ? state.selectedTerm : ''));
+  if (entry) {
+    syncReviewRating('reviewQuality', String(entry.quality));
+    syncReviewRating('reviewDifficulty', String(entry.difficulty));
+    syncReviewRating('reviewAgain', entry.again || '');
+    syncReviewRating('reviewGrade', entry.grade || '');
+    document.getElementById('reviewText').value = entry.text || '';
+    document.getElementById('reviewEnrollmentDeclaration').checked = entry.enrollmentDeclaration === true;
+    document.querySelectorAll('#reviewCategorySelector input[name="reviewCategory"]').forEach(input => { input.checked = Array.isArray(entry.categories) && entry.categories.includes(input.value); });
+    renderReviewCategorySelector();
+  }
+  document.getElementById('reviewMood').value = entry?.mood || '';
+  syncMoodPicker();
+  document.getElementById('reviewTitle').textContent = entry ? 'Edit your demonstration review' : 'How was your class?';
+  document.querySelector('.review-disclosure').textContent = demoMode
+    ? 'Temporary note: this simulated review stays on this page, is visible for moderation testing, and is not published.'
+    : 'Your review goes to the authorized local service for moderation. It is not published on submission.';
   updateReviewContext();
   reviewModal.classList.add('open');
   reviewModal.setAttribute('aria-hidden', 'false');
@@ -5667,6 +6366,10 @@ function closeReviewDialog(restoreFocus = true) {
   reviewFormError.textContent = '';
   if (restoreFocus && state.reviewOpener?.isConnected) state.reviewOpener.focus();
   state.reviewOpener = null;
+  state.reviewEditingId = null;
+  state.reviewDemoMode = false;
+  document.getElementById('reviewTitle').textContent = 'How was your class?';
+  document.querySelector('.review-disclosure').textContent = 'Temporary note: your review stays on this page and is not published.';
   renderNavigatorPins();
 }
 
@@ -5828,16 +6531,12 @@ function validateReviewForm() {
     reviewFormError.textContent = 'Choose an instructor, term, and each required rating.';
     return null;
   }
-  if (!trimmedText) {
-    textElement.setAttribute('aria-invalid', 'true');
-    reviewFormError.textContent = 'Write a few words about your course experience before submitting.';
-    textElement.focus();
-    return null;
-  }
   textElement.removeAttribute('aria-invalid');
-  const validOffering = courseRows(state.currentCourse.course_code).some(row =>
-    (instructor === UNLISTED_INSTRUCTOR ? !instructorName(row) : instructorName(row) === instructor) &&
-    row.term === term);
+  const validOffering = state.reviewDemoMode
+    ? DEMO_INSTRUCTORS.some(item => item.name === instructor && item.terms.includes(term))
+    : courseRows(activeReviewCourse()?.course_code).some(row =>
+      (instructor === UNLISTED_INSTRUCTOR ? !instructorName(row) : instructorName(row) === instructor) &&
+      row.term === term);
   if (!validOffering) {
     reviewFormError.textContent = 'That instructor and term combination is not listed for this course.';
     return null;
@@ -5845,11 +6544,12 @@ function validateReviewForm() {
   return { instructor, term, text: trimmedText };
 }
 
-function submitReview(event) {
+async function submitReview(event) {
   event.preventDefault();
   if (!experienceForm.reportValidity()) return;
   const valid = validateReviewForm();
-  if (!valid || !state.currentCourse) return;
+  const reviewCourse = activeReviewCourse();
+  if (!valid || !reviewCourse) return;
   const timestamp = new Date().toISOString();
   const entry = {
     id: makeEntryId(),
@@ -5862,15 +6562,86 @@ function submitReview(event) {
     again: document.getElementById('reviewAgain').value,
     grade: document.getElementById('reviewGrade').value,
     enrollmentDeclaration: document.getElementById('reviewEnrollmentDeclaration')?.checked === true,
+    dataScope: state.reviewDemoMode ? 'demo' : 'actual',
+    mood: document.getElementById('reviewMood').value || null,
     text: valid.text,
     categories: [...experienceForm.querySelectorAll('input[name="reviewCategory"]:checked')]
       .map(input => input.value)
   };
-  if (entry.courseCode !== state.currentCourse.course_code) {
+  if (entry.courseCode !== reviewCourse.course_code) {
     reviewFormError.textContent = 'The selected course changed. Close and reopen the form before submitting.';
     return;
   }
-  state.localEntries.push(entry);
+  if (state.reviewDemoMode) {
+    const existingIndex = state.demoEntries.findIndex(item => item.id === state.reviewEditingId);
+    if (existingIndex >= 0) {
+      state.demoEntries[existingIndex] = { ...state.demoEntries[existingIndex], ...entry, updatedAt: timestamp };
+      state.reviewStatus = 'Temporary demonstration review updated for this visit only. It is visible for moderation testing and is not published.';
+    } else {
+      state.demoEntries.push(entry);
+      state.reviewStatus = 'Temporary demonstration review added for this visit only. It is visible for moderation testing and is not published.';
+    }
+    closeReviewDialog(false);
+    renderSampleExperienceVisuals();
+    if (state.demoProfessorId) renderDemoProfessorPage(false);
+    document.querySelector(state.demoProfessorId ? '#demoProfessorShareExperienceButton' : '#demoShareExperienceButton')?.focus();
+    return;
+  }
+  const apiCourseId = reviewCourse.course_id;
+  if (localReviewSubmissionEnabled() && apiCourseId) {
+    const offering = courseRows(reviewCourse.course_code).find(row =>
+      row.term === valid.term && (valid.instructor === UNLISTED_INSTRUCTOR ? !instructorName(row) : instructorName(row) === valid.instructor)
+    );
+    if (!offering?.record_id || !offering.term_id || (valid.instructor !== UNLISTED_INSTRUCTOR && (!offering.professor_id || offering.identity_status !== 'verified'))) {
+      reviewFormError.textContent = 'No verified teaching relationship is available for this selection.';
+      return;
+    }
+    const submit = experienceForm.querySelector('[type="submit"]');
+    if (submit.disabled || Date.now() < state.reviewRetryAt) return;
+    submit.disabled = true;
+    const payload = {
+      professorId: offering.professor_id || undefined,
+      teachingRecordId: offering.record_id,
+      courseId: apiCourseId,
+      mood: entry.mood,
+      termId: offering?.term_id || undefined,
+      quality: entry.quality,
+      difficulty: entry.difficulty,
+      wouldTakeAgain: entry.again === 'Yes',
+      selfReportedGrade: entry.grade || undefined,
+      enrollmentSelfAttested: entry.enrollmentDeclaration,
+      reviewText: entry.text || undefined,
+      categories: entry.categories.map(category => category.toLowerCase().replaceAll(' ', '_')),
+      // Local integration is private and moderation-scoped until a separate
+      // public-submission decision is approved.
+      publicVisibility: 'private'
+    };
+    try {
+      await ensureFrontendApiSession();
+      await frontendApiRequest('/api/v1/reviews', { method: 'POST', body: payload, session: true });
+      state.reviewScopes = new Map();
+      state.reviewStatus = 'Saved to the local Student Experience service for moderation. It is not public.';
+    } catch (error) {
+      if (error.retrySeconds) {
+        state.reviewRetryAt = Date.now() + error.retrySeconds * 1000;
+        reviewFormError.textContent = `Try again after ${error.retrySeconds} seconds.`;
+      } else reviewFormError.textContent = error.message || 'The review could not be saved to the local academic service.';
+      return;
+    } finally {
+      submit.disabled = false;
+    }
+  } else {
+    reviewFormError.textContent = 'Actual profiles are read-only without the local review service.';
+    return;
+  }
+  if (state.currentProfessor) {
+    closeReviewDialog(false);
+    renderProfessorPage(false, true);
+    const note = document.getElementById('professorShareExperienceButton-note');
+    if (note) note.textContent = state.reviewStatus;
+    document.getElementById('professorShareExperienceButton')?.focus();
+    return;
+  }
   state.selectedInstructor = valid.instructor;
   state.selectedTerm = valid.term;
   closeReviewDialog(false);
@@ -5891,9 +6662,13 @@ function parseHash() {
 
   const routeParam = new URLSearchParams(location.search).get('__route');
   if (routeParam) {
-    const fallback = new URL(routeParam, location.origin);
-    const path = fallback.pathname.replace(/^\/+|\/+$/g, '') || 'home';
-    return { path, params: new URLSearchParams(fallback.search), fallback: true };
+    try {
+      const fallback = new URL(routeParam, location.origin);
+      const path = fallback.pathname.replace(/^\/+|\/+$/g, '') || 'home';
+      return { path, params: new URLSearchParams(fallback.search), fallback: true };
+    } catch {
+      return { path: 'home', params: new URLSearchParams(), fallback: true, malformed: true };
+    }
   }
 
   const pathname = location.pathname.replace(/^\/+|\/+$/g, '');
@@ -5926,6 +6701,14 @@ function resolveRoute() {
   if (parsedRoute.legacy || parsedRoute.fallback || location.pathname === '/index.html') {
     history.replaceState(null, '', serializeRoute(path, params));
   }
+  if (['terms', 'privacy', 'data-transparency', 'contact'].includes(path)) {
+    resetDiscoveryState();
+    const article = document.getElementById('policy-' + path);
+    for (const sibling of article.parentElement.children) sibling.hidden = sibling !== article;
+    setPage('policy', '#policy-' + path + ' h1');
+    document.title = article.querySelector('h1').textContent + ' · ' + PRODUCT_CONFIG.productName;
+    return;
+  }
   if (path === 'demo' || path === 'discover') {
     restoreGuidedDiscoveryFromRoute(params);
     if (!discoveryState.active) {
@@ -5943,7 +6726,7 @@ function resolveRoute() {
     state.currentCourse = null;
     state.currentProfessor = null;
     state.demoProfessorId = null;
-    document.getElementById('homeSearchStatus').textContent = '';
+    if (state.dataStatus !== 'error') document.getElementById('homeSearchStatus').textContent = '';
     setPage('home', '.home-title');
     syncSearchMode(params.get('search') === 'professors' ? 'professors' : 'courses');
     state.searchQuery = params.get('q') || '';
@@ -5951,7 +6734,7 @@ function resolveRoute() {
     return;
   }
 
-  if (path === 'demo/sample' || path === 'demo/doc-champagne') {
+  if (path === 'demo/sample' || path === 'demo/doc-compass') {
     resetDiscoveryState();
     state.currentCourse = null;
     state.currentProfessor = null;
@@ -5960,7 +6743,7 @@ function resolveRoute() {
     setPage('demo', '#demoPage h1');
     const defaultDemoTab = document.querySelector('.demo-tabs [data-tab="experience"], .demo-tabs#demo-tab-experience, #demo-tab-experience');
     const requestedDemoTab = params.get('tab') === 'gpa' ? 'gpa' : 'experience';
-    const selectedDemoTab = document.querySelector(`#demoPage .demo-tabs [data-tab="${requestedDemoTab}"]`) || defaultDemoTab;
+    const selectedDemoTab = document.querySelector(`#demoPage .demo-tabs [data-tab="${requestedDemoTab}"], #demoPage .demo-tabs #demo-tab-${requestedDemoTab}`) || defaultDemoTab;
     if (selectedDemoTab && typeof activateDemoTab === 'function') {
       if (selectedDemoTab === defaultDemoTab && requestedDemoTab === 'experience') activateDemoTab(defaultDemoTab);
       else activateDemoTab(selectedDemoTab, false, false);
@@ -5975,18 +6758,19 @@ function resolveRoute() {
     state.currentCourse = null;
     state.currentProfessor = null;
     state.demoProfessorId = id;
+    state.demoCourseSelected = params.get('course') === DEMO_COURSE_CODE;
     state.professorActiveTab = params.get('tab') === 'gpa' ? 'gpa' : 'experience';
     setPage('professor', '#professorName');
     renderDemoProfessorPage(true);
     return;
   }
 
-  if (path === 'about' || path === 'perspectives') {
+  if (path === 'about' || path === 'perspectives' || path === 'journal') {
     resetDiscoveryState();
     state.currentCourse = null;
     state.currentProfessor = null;
     const section = path === 'perspectives' ? 'perspectives' : params.get('section');
-    const isJournal = section === 'journal' && PRODUCT_CONFIG.editorial.journal !== false;
+    const isJournal = (path === 'journal' || section === 'journal') && PRODUCT_CONFIG.editorial.journal !== false;
     setPage(isJournal ? 'journal' : 'about', isJournal ? '#journalPage h1' : '#aboutPage h1');
     requestAnimationFrame(() => {
       const pageRoot = isJournal ? journalPage : aboutPage;
@@ -6074,11 +6858,11 @@ function resolveRoute() {
     state.professorSelectedCourse = professorCourseCodes.includes(requestedCourse) ? requestedCourse : '';
     state.professorActiveTab = params.get('tab') === 'gpa' ? 'gpa' : 'experience';
     const requestedTerm = params.get('term') || 'all';
-    const validTerms = professorTerms(professor.name, state.professorSelectedCourse);
-    state.selectedTerm = requestedTerm === 'all' || validTerms.includes(requestedTerm) ? requestedTerm : 'all';
+    const validTerms = state.professorSelectedCourse ? professorTerms(professor.name, state.professorSelectedCourse) : [];
+    state.selectedTerm = state.professorSelectedCourse && (requestedTerm === 'all' || validTerms.includes(requestedTerm)) ? requestedTerm : 'all';
     state.populationExplicit = params.has('population');
     const requestedPopulation = params.get('population') || '';
-    const validPopulations = professorPopulationScopes(professor.name, state.professorSelectedCourse);
+    const validPopulations = state.professorSelectedCourse ? professorPopulationScopes(professor.name, state.professorSelectedCourse) : [];
     state.selectedPopulation = requestedPopulation && validPopulations.includes(requestedPopulation)
       ? requestedPopulation
       : '';
@@ -6103,6 +6887,11 @@ function resolveRoute() {
     } else {
       resetDiscoveryState();
     }
+    syncProfessorContextState({
+      tab: state.professorActiveTab,
+      courseCode: state.professorSelectedCourse,
+      term: state.selectedTerm
+    });
     searchForms.forEach(form => { form.querySelector('.search-input').value = state.searchQuery; });
     syncSearchMode(state.searchMode);
     recordRecentView('professor', professor.name);
@@ -6111,6 +6900,92 @@ function resolveRoute() {
   }
 
   invalidRoute();
+}
+
+function captureLoadInteractionState() {
+  return {
+    searchMode: state.searchMode,
+    searchQuery: state.searchQuery,
+    quickSearch: { ...quickSearchState },
+    discovery: {
+      ...discoveryState,
+      results: [...discoveryState.results],
+      returnContext: discoveryState.returnContext ? { ...discoveryState.returnContext } : null
+    },
+    navigationRoute: navigationUi.openMenu,
+    navigationOpener: navigationUi.opener,
+    searchPopoverOpen: navSearchPopover?.classList.contains('is-open') === true,
+    searchOpener: navigationUi.searchOpener
+  };
+}
+
+function restoreLoadInteractionState(snapshot) {
+  if (!snapshot) return;
+  state.searchMode = snapshot.searchMode;
+  state.searchQuery = snapshot.searchQuery;
+  quickSearchState.mode = snapshot.quickSearch.mode;
+  quickSearchState.query = snapshot.quickSearch.query;
+  quickSearchState.activeIndex = -1;
+  quickSearchState.results = quickSearchResults(snapshot.quickSearch.query);
+  if (snapshot.discovery.active) {
+    Object.assign(discoveryState, snapshot.discovery);
+    discoveryState.results = discoveryState.query ? getDiscoveryResults(discoveryState.query) : [];
+    renderGuidedDiscovery();
+  }
+  searchForms.forEach(form => {
+    const input = form.querySelector('.search-input');
+    if (input) input.value = state.searchQuery;
+  });
+  syncSearchMode(state.searchMode);
+  const visibleForm = searchForms.find(isVisibleSearchForm);
+  if (visibleForm && state.searchQuery) renderSuggestions(visibleForm);
+  if (snapshot.navigationRoute && snapshot.navigationOpener) {
+    openNavigationPopover(snapshot.navigationRoute, snapshot.navigationOpener);
+  }
+  if (snapshot.searchPopoverOpen && snapshot.searchOpener) {
+    openSearchPopover(snapshot.searchMode, snapshot.searchOpener);
+  }
+}
+
+async function loadStaticData() {
+  const [courses, offerings, grades, manifest, catalog] = await Promise.all([
+    fetch(`${DATA_ROOT}courses.json`),
+    fetch(`${DATA_ROOT}offerings.json`),
+    fetch(`${DATA_ROOT}grade-distributions.json`),
+    fetch(`${DATA_ROOT}manifest.json`),
+    fetch(`${DATA_ROOT}catalog-courses.json`)
+  ]);
+  const responses = [
+    ['course records', courses],
+    ['instructor listings', offerings],
+    ['grade distributions', grades],
+    ['course catalog', catalog],
+    ['data manifest', manifest]
+  ];
+  const failed = responses.find(([, response]) => !response.ok);
+  if (failed) throw new Error(`Could not load ${failed[0]} (HTTP ${failed[1].status}).`);
+  const [courseData, offeringData, gradeData, manifestData, catalogData] = await Promise.all([
+    courses.json(), offerings.json(), grades.json(), manifest.json(),
+    catalog.json()
+  ]);
+  return { courseData, offeringData, gradeData, manifestData, catalogData };
+}
+
+async function loadApiData() {
+  const payload = await frontendApiRequest('/api/v1/frontend/bootstrap');
+  const data = payload?.data;
+  if (!data || !Array.isArray(data.courses) || !Array.isArray(data.offerings) ||
+      !Array.isArray(data.grades) || !Array.isArray(data.catalog) ||
+      !data.manifest || typeof data.manifest !== 'object') {
+    throw new Error('Academic API data has an unexpected format.');
+  }
+  return {
+    courseData: data.courses,
+    offeringData: data.offerings,
+    gradeData: data.grades,
+    manifestData: data.manifest,
+    catalogData: data.catalog
+  };
 }
 
 async function loadData() {
@@ -6123,69 +6998,72 @@ async function loadData() {
   renderSuggestions();
   if (parseHash().path.startsWith('results/')) renderResultsPage();
   try {
-    const [courses, offerings, grades, manifest, catalog] = await Promise.all([
-      fetch(`${DATA_ROOT}courses.json`),
-      fetch(`${DATA_ROOT}offerings.json`),
-      fetch(`${DATA_ROOT}grade-distributions.json`),
-      fetch(`${DATA_ROOT}manifest.json`),
-      fetch(`${DATA_ROOT}catalog-courses.json`)
-    ]);
-    const responses = [
-      ['course records', courses],
-      ['instructor listings', offerings],
-      ['grade distributions', grades],
-      ['data manifest', manifest]
-    ];
-    const failed = responses.find(([, response]) => !response.ok);
-    if (failed) {
-      throw new Error(`Could not load ${failed[0]} (HTTP ${failed[1].status}).`);
+    function prepare(data) {
+      const { courseData, offeringData, gradeData, manifestData, catalogData } = data;
+      if (![courseData, offeringData, gradeData, catalogData].every(Array.isArray) ||
+          typeof manifestData?.prepared_on !== 'string') throw new Error('Unexpected academic dataset format.');
+      const courses = mergeCatalogCourses(courseData, catalogData);
+      const professors = distinct(offeringData.map(instructorName).filter(Boolean)).sort((a, b) => a.localeCompare(b)).map(name => ({ name }));
+      const candidate = { courses, professors, offerings: offeringData, gradeDistributions: gradeData, catalogRecords: catalogData };
+      return { ...candidate, indexes: buildAcademicIndexes(candidate), manifest: manifestData, publicDemoConfig: resolvePublicDemoConfig(manifestData) };
     }
-    const [courseData, offeringData, gradeData, manifestData, catalogData] = await Promise.all([
-      courses.json(),
-      offerings.json(),
-      grades.json(),
-      manifest.json(),
-      catalog.ok ? catalog.json() : Promise.resolve([])
-    ]);
+    let dataset;
+    let dataSource = 'static';
+    if (FRONTEND_API_CONFIG.enabled) {
+      try {
+        dataset = prepare(await loadApiData());
+        dataSource = 'api';
+      } catch {
+        dataSource = 'static-fallback';
+      }
+    }
+    if (!dataset) dataset = prepare(await loadStaticData());
     if (requestId !== state.loadRequestId) return;
-    if (!Array.isArray(courseData) || !Array.isArray(offeringData) ||
-        !Array.isArray(gradeData) || !Array.isArray(catalogData) || !manifestData || typeof manifestData !== 'object' ||
-        typeof manifestData.prepared_on !== 'string') {
-      throw new Error('Course, instructor, grade, or source metadata has an unexpected format.');
-    }
-    state.courses = mergeCatalogCourses(courseData, catalogData);
-    state.offerings = offeringData;
-    state.gradeDistributions = gradeData;
-    state.catalogRecords = catalogData;
-    state.manifest = manifestData;
-    state.publicDemoConfig = resolvePublicDemoConfig(manifestData);
+    Object.assign(state, dataset, { dataSource });
+    state.reviewScopes = new Map();
+    if (dataSource !== 'api') state.apiSessionToken = '';
+    state.dataWarnings = [...state.indexes.gradeWarnings];
     syncPublicDemoNotice();
-    const names = distinct(offeringData.map(instructorName).filter(Boolean)).sort((a, b) => a.localeCompare(b));
-    state.professors = names.map(name => ({ name }));
     state.dataStatus = 'ready';
     state.routeReady = true;
     pruneNavigatorState();
     pruneRecentViewState();
     syncNavigatorButtons();
-    document.getElementById('homeSearchStatus').textContent = '';
+    document.getElementById('homeSearchStatus').textContent = state.dataSource === 'static-fallback'
+      ? 'Local academic API unavailable; using the approved static dataset.'
+      : '';
     document.getElementById('retryDataButton').hidden = true;
     syncDemoCourseIdentity();
     renderSampleGradeVisuals();
     renderSuggestions();
-    resolveRoute();
+    const completedInteraction = captureLoadInteractionState();
+    if (!reviewModal.classList.contains('open')) resolveRoute();
+    restoreLoadInteractionState(completedInteraction);
   } catch (error) {
     if (requestId !== state.loadRequestId) return;
-    state.dataStatus = 'error';
+    state.dataStatus = state.routeReady ? 'ready' : 'error';
     state.dataError = error instanceof Error ? error.message : 'Search data could not be loaded.';
     document.getElementById('homeSearchStatus').textContent =
       `Search data could not be loaded. ${state.dataError}`;
     document.getElementById('retryDataButton').hidden = false;
     renderSuggestions();
-    resolveRoute();
+    const failedInteraction = captureLoadInteractionState();
+    if (!reviewModal.classList.contains('open')) resolveRoute();
+    restoreLoadInteractionState(failedInteraction);
   }
 }
 
 searchForms.forEach(attachSearch);
+document.getElementById('professorScopeReset').addEventListener('click', () => {
+  if (state.demoProfessorId) navigateToHash(demoProfessorRoute(state.demoProfessorId, state.professorActiveTab));
+  else {
+    selectProfessorCourseContext('');
+    updateProfessorRoute(true);
+    renderProfessorPage(false, true);
+  }
+  document.getElementById('professorSelectedCourseCode').focus();
+});
+
 const demoSearchForm = document.getElementById('demoSearchForm');
 const demoSearchInput = document.getElementById('demoSearchInput');
 if (demoSearchForm && demoSearchInput) {
@@ -6194,6 +7072,7 @@ if (demoSearchForm && demoSearchInput) {
   });
   demoSearchInput.addEventListener('input', () => {
     demoSearchInput.removeAttribute('aria-invalid');
+    state.demoSearchSubmitted = false;
     state.demoSearchQuery = demoSearchInput.value;
     state.demoSearchResults = demoSearchResults();
     state.demoSearchActiveIndex = -1;
@@ -6207,7 +7086,7 @@ if (demoSearchForm && demoSearchInput) {
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
       const direction = event.key === 'ArrowDown' ? 1 : -1;
-      const count = state.demoSearchResults.length;
+      const count = state.demoSearchSubmitted ? 0 : state.demoSearchResults.length;
       if (!count) return;
       state.demoSearchActiveIndex = state.demoSearchActiveIndex < 0
         ? direction > 0 ? 0 : count - 1
@@ -6217,8 +7096,9 @@ if (demoSearchForm && demoSearchInput) {
       event.preventDefault();
       if (state.demoSearchActiveIndex >= 0) {
         openDemoSearchResult(state.demoSearchActiveIndex);
-      } else if (state.demoSearchResults.length === 1) {
-        openDemoSearchResult(0);
+      } else {
+        state.demoSearchSubmitted = true;
+        renderDemoSearchResults();
       }
     } else if (event.key === 'Escape') {
       state.demoSearchQuery = '';
@@ -6228,11 +7108,15 @@ if (demoSearchForm && demoSearchInput) {
       renderDemoSearchResults();
     }
   });
+  document.getElementById('demoSubmittedResults').addEventListener('click', event => {
+    const card = event.target.closest('[data-demo-result-index]');
+    if (card) openDemoSearchResult(Number(card.dataset.demoResultIndex));
+  });
   demoSearchForm.addEventListener('submit', event => {
     event.preventDefault();
-    if (state.demoSearchActiveIndex >= 0) openDemoSearchResult(state.demoSearchActiveIndex);
-    else if (state.demoSearchResults.length === 1) openDemoSearchResult(0);
-    else renderDemoSearchResults();
+    state.demoSearchSubmitted = true;
+    state.demoSearchActiveIndex = -1;
+    renderDemoSearchResults();
   });
   document.querySelectorAll('[data-demo-suggestion]').forEach(button => {
     button.addEventListener('click', () => {
@@ -6240,9 +7124,8 @@ if (demoSearchForm && demoSearchInput) {
       state.demoSearchQuery = button.dataset.demoSuggestion;
       demoSearchInput.value = state.demoSearchQuery;
       state.demoSearchResults = demoSearchResults();
-      state.demoSearchActiveIndex = 0;
+      state.demoSearchActiveIndex = -1;
       renderDemoSearchResults();
-      if (state.demoSearchResults.length === 1) openDemoSearchResult(0);
     });
   });
   syncDemoSearchMode('courses');
@@ -6258,6 +7141,8 @@ if (discoverySearchForm && discoverySearchInput) {
     button.addEventListener('click', () => setDiscoverySearchMode(button.dataset.discoveryMode));
   });
   discoverySearchInput.addEventListener('input', () => {
+    discoveryState.stage = DISCOVERY_STAGE.SEARCH;
+    document.getElementById('discoveryResults').hidden = true;
     discoveryState.query = discoverySearchInput.value;
     discoveryState.results = getDiscoveryResults(discoveryState.query);
     discoveryState.activeResultIndex = -1;
@@ -6270,7 +7155,8 @@ if (discoverySearchForm && discoverySearchInput) {
   discoverySearchInput.addEventListener('keydown', event => {
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
-      const count = discoveryState.results.length;
+      if (discoveryState.stage !== DISCOVERY_STAGE.SEARCH) return;
+      const count = Math.min(discoveryState.results.length, discoveryState.visibleResultLimit);
       if (!count) return;
       const direction = event.key === 'ArrowDown' ? 1 : -1;
       discoveryState.activeResultIndex = discoveryState.activeResultIndex < 0
@@ -6306,6 +7192,11 @@ document.addEventListener('click', event => {
     exploreOtherInstructors();
     return;
   }
+  if (event.target.closest('[data-discovery-show-more]')) {
+    discoveryState.visibleResultLimit += 8;
+    renderDiscoverySearchSuggestions();
+    return;
+  }
   if (event.target.closest('[data-discovery-return-professor]')) {
     returnToGuidedProfessor();
   }
@@ -6319,7 +7210,7 @@ document.getElementById('homeLink').addEventListener('click', event => {
 let demoTabs = [...document.querySelectorAll('.demo-tabs [role="tab"]')];
 function updateDemoRoute(push = false) {
   const { path } = parseHash();
-  if (path !== 'demo/sample' && path !== 'demo/doc-champagne') return;
+  if (path !== 'demo/sample' && path !== 'demo/doc-compass') return;
   const selected = document.querySelector('#demoPage .demo-tabs [aria-selected="true"]');
   const route = demoCourseRoute(selected?.id.endsWith('gpa') ? 'gpa' : 'experience');
   if (currentRouteUrl() === route) return;
@@ -6367,6 +7258,7 @@ document.addEventListener('click', event => {
       popover.hidden = true;
       requirementTrigger.setAttribute('aria-expanded', 'false');
       openCourseRequirements = null;
+      requirementTrigger.focus();
       return;
     }
     if (openCourseRequirements) {
@@ -6377,6 +7269,18 @@ document.addEventListener('click', event => {
     popover.hidden = false;
     requirementTrigger.setAttribute('aria-expanded', 'true');
     openCourseRequirements = { trigger: requirementTrigger, popover };
+    return;
+  }
+  const closeRequirements = event.target.closest('[data-close-course-requirements]');
+  if (closeRequirements) {
+    event.preventDefault();
+    const popover = closeRequirements.closest('.course-requirement-popover');
+    if (popover) popover.hidden = true;
+    if (openCourseRequirements?.popover === popover) {
+      openCourseRequirements.trigger.setAttribute('aria-expanded', 'false');
+      openCourseRequirements.trigger.focus();
+      openCourseRequirements = null;
+    }
     return;
   }
   const trigger = event.target.closest('.course-info-trigger');
@@ -6406,6 +7310,7 @@ document.addEventListener('keydown', event => {
     event.preventDefault();
     openCourseRequirements.popover.hidden = true;
     openCourseRequirements.trigger.setAttribute('aria-expanded', 'false');
+    openCourseRequirements.trigger.focus();
     openCourseRequirements = null;
     return;
   }
@@ -6428,7 +7333,7 @@ document.getElementById('comparisonClearButton').addEventListener('click', () =>
 document.querySelector('.professor-tabs').addEventListener('click', event => {
   const tab = event.target.closest('[role="tab"]');
   if (!tab) return;
-  state.professorActiveTab = tab.id.endsWith('experience') ? 'experience' : 'gpa';
+  syncProfessorContextState({ tab: tab.id.endsWith('experience') ? 'experience' : 'gpa' });
   updateProfessorRoute(true);
   if (state.demoProfessorId) renderDemoProfessorPage(false);
   else renderProfessorDashboard();
@@ -6445,7 +7350,7 @@ document.querySelector('.professor-tabs').addEventListener('keydown', event => {
   else if (event.key === 'End') next = tabs.length - 1;
   else return;
   event.preventDefault();
-  state.professorActiveTab = tabs[next].id.endsWith('experience') ? 'experience' : 'gpa';
+  syncProfessorContextState({ tab: tabs[next].id.endsWith('experience') ? 'experience' : 'gpa' });
   updateProfessorRoute(true);
   if (state.demoProfessorId) renderDemoProfessorPage(false);
   else renderProfessorDashboard();
@@ -6578,6 +7483,7 @@ reviewModal.addEventListener('click', event => {
 });
 experienceForm.addEventListener('submit', submitReview);
 experienceForm.addEventListener('reset', () => {
+  if (state.reviewEditingId) return;
   MotionSystem.nextFrame(() => {
     resetReviewRatingControls();
     resetReviewCategorySelector();
@@ -6590,9 +7496,24 @@ document.getElementById('reviewText').addEventListener('input', event => {
     reviewFormError.textContent = '';
   }
 });
+// Written feedback is useful but optional; the structured ratings and
+// self-attested enrollment declaration remain required.
+const moodOptions = document.getElementById('reviewMoodOptions');
+moodOptions.innerHTML = Object.entries(MOOD_CONFIG).map(([key, mood]) =>
+  `<button type="button" data-review-mood="${key}" aria-pressed="false"${key === 'angry' ? ' hidden' : ''}><img src="${mood.asset}" alt="">${mood.label}</button>`
+).join('');
+moodOptions.addEventListener('click', event => {
+  const button = event.target.closest('[data-review-mood]');
+  if (!button || button.hidden) return;
+  const field = document.getElementById('reviewMood');
+  field.value = field.value === button.dataset.reviewMood ? '' : button.dataset.reviewMood;
+  syncMoodPicker();
+});
+document.getElementById('reviewText').addEventListener('input', syncMoodPicker);
 setupReviewCategorySelector();
 setupReviewRatingControls();
 setupTemporaryReviewHelpful();
+setupDemoReviewControls();
 
 document.addEventListener('keydown', event => {
   const searchShortcut = !event.altKey && (event.ctrlKey || event.metaKey) && event.key.toLocaleLowerCase() === 'k';

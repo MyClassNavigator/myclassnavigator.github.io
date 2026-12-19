@@ -1,0 +1,738 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="Research historical course records and student experience." />
+  <meta name="theme-color" content="#F7F7F2" />
+  <title>MyClassNavigator</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/styles.css?v=0.4.0-dev.1">
+  <script>
+    (() => {
+      const fallbackRoute = new URLSearchParams(window.location.search).get('__route');
+      if (!fallbackRoute) return;
+      try {
+        const target = new URL(fallbackRoute, window.location.origin);
+        const cleanTarget = `${target.pathname}${target.search}${target.hash}`;
+        window.history.replaceState(null, '', cleanTarget || '/');
+      } catch {
+        window.history.replaceState(null, '', '/');
+      }
+    })();
+  </script>
+</head>
+<body>
+  <div class="page-shell">
+    <header class="topbar" aria-label="Site header">
+        <a class="brand-block" href="/" id="homeLink" aria-label="Product home">
+        <span class="wordmark brand-wordmark">
+          <span class="wordmark-nighthawk">MyClass</span>
+          <span class="wordmark-navigator">Navigator</span>
+        </span>
+      </a>
+      <nav class="topnav" aria-label="Primary navigation">
+        <span class="nav-hover-pill" aria-hidden="true"></span>
+        <button class="topnav-link is-active" data-nav-route="explore" type="button" aria-expanded="false" aria-controls="navPopover">Explore</button>
+        <button class="topnav-link about-link" data-nav-route="about" type="button" aria-expanded="false" aria-controls="navPopover" aria-label="About Navigator">About</button>
+        <button class="topnav-link" data-nav-route="journal" type="button" aria-expanded="false" aria-controls="navPopover">Journal</button>
+      </nav>
+      <div class="topbar-utilities" aria-label="Utilities">
+        <button class="support-trigger" id="supportTrigger" type="button" aria-expanded="false" aria-controls="supportModal" aria-label="Support MyClassNavigator" title="Optional support">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20S4 15.3 4 9.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 8 2.5C20 15.3 12 20 12 20Z"/></svg>
+          <span class="support-trigger-note" role="tooltip">Love what we're building?<br>Help us keep it free.</span>
+        </button>
+        <!-- V6.4 My Navigator trigger: a compact personal workspace, not social following. -->
+        <button class="nav-search-trigger navigator-trigger" id="navigatorTrigger" type="button" aria-expanded="false" aria-controls="navPopover" aria-label="Open My Navigator" title="My Navigator">
+          <svg class="nav-search-trigger-icon navigator-trigger-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4.5A2.5 2.5 0 0 1 8.5 2H19v19l-6.5-3.5L6 21z"/></svg>
+          <span class="navigator-trigger-count" id="navigatorTriggerCount" aria-hidden="true">0</span>
+        </button>
+        <button class="nav-search-trigger" id="navSearchTrigger" type="button" aria-expanded="false" aria-controls="navSearchPopover" aria-label="Open search" aria-keyshortcuts="Control+K Meta+K" title="Search (Ctrl+K or Command+K)">
+          <svg class="nav-search-trigger-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>
+        </button>
+      </div>
+      <div class="nav-popover" id="navPopover" role="dialog" aria-label="Navigation menu" hidden>
+        <div class="nav-popover-content" id="navPopoverContent"></div>
+      </div>
+      <div class="nav-search-popover" id="navSearchPopover" hidden>
+        <form class="search-form nav-search" data-search-form="nav" role="search" aria-label="Search courses or professors">
+          <div class="mode-switch" role="group" aria-label="Search Type">
+            <button type="button" class="mode-option" data-mode="courses" aria-pressed="true">Courses</button>
+            <button type="button" class="mode-option" data-mode="professors" aria-pressed="false">Professors</button>
+          </div>
+          <div class="search-control">
+            <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>
+            <input class="search-input" type="search" placeholder="Search by Course Code or Title" autocomplete="off" role="combobox" aria-label="Search by Course Code or Title" aria-expanded="false" aria-autocomplete="list" aria-controls="navSearchResults">
+            <button class="search-submit" type="submit">Search</button>
+          </div>
+          <div class="search-status" id="navSearchStatus" role="status" aria-live="polite"></div>
+          <div class="search-results" id="navSearchResults" aria-label="Search suggestions" aria-live="polite" hidden></div>
+        </form>
+      </div>
+    </header>
+
+    <main class="guided-discovery" id="guidedDiscovery" hidden aria-labelledby="discoveryIntroHeading">
+      <section class="discovery-section discovery-intro" id="discoveryIntro">
+        <div class="discovery-copy">
+          <h1 id="discoveryIntroHeading">Where do you want to start?</h1>
+          <p>Everyone approaches registration differently. Find what works for you.</p>
+        </div>
+        <div class="discovery-direction-grid" role="group" aria-label="Choose where to start">
+          <button type="button" class="discovery-direction-card" data-discovery-direction="courses">
+            <strong>I know my class.</strong>
+            <span>Help me find a professor.</span>
+          </button>
+          <button type="button" class="discovery-direction-card" data-discovery-direction="professors">
+            <strong>I know my professor.</strong>
+            <span>Show me their courses.</span>
+          </button>
+        </div>
+        <button type="button" class="discovery-skip" data-discovery-skip>Skip to Search</button>
+      </section>
+
+      <section class="discovery-section" id="discoverySearch" hidden aria-labelledby="discoverySearchHeading">
+        <div class="discovery-section-heading">
+          <p class="discovery-context-label" id="discoverySearchMode"></p>
+          <h2 id="discoverySearchHeading"></h2>
+        </div>
+        <form class="search-form home-search discovery-search-form" id="discoverySearchForm" role="search" aria-label="Guided academic search">
+          <div class="mode-switch" role="group" aria-label="Search Type">
+            <button type="button" class="mode-option" data-discovery-mode="courses" aria-pressed="false">Courses</button>
+            <button type="button" class="mode-option" data-discovery-mode="professors" aria-pressed="false">Professors</button>
+          </div>
+          <div class="search-control">
+            <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>
+            <input class="search-input" id="discoverySearchInput" type="search" placeholder="" autocomplete="off" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="discoverySearchResults" />
+            <button class="search-submit" type="submit">Search</button>
+          </div>
+          <div class="search-status" id="discoverySearchStatus" role="status" aria-live="polite"></div>
+          <div class="search-results" id="discoverySearchResults" role="listbox" aria-label="Guided search suggestions" aria-live="polite" hidden></div>
+        </form>
+      </section>
+
+      <section class="discovery-section" id="discoveryResults" hidden aria-labelledby="discoveryResultsHeading">
+        <div class="discovery-section-heading">
+          <h2 id="discoveryResultsHeading" tabindex="-1">Here's what we found.</h2>
+        </div>
+        <div class="discovery-result-list" id="discoveryResultsList"></div>
+      </section>
+
+      <section class="discovery-section" id="discoveryCourseSelection" hidden aria-labelledby="discoveryCourseSelectionHeading">
+        <div class="discovery-section-heading">
+          <p class="discovery-context-label">Found your professor.</p>
+          <h2 id="discoveryCourseSelectionHeading">Which class are you taking with this professor?</h2>
+        </div>
+        <div class="discovery-professor-identity" id="discoveryProfessorIdentity"></div>
+        <div class="discovery-course-options" id="discoveryProfessorCourses"></div>
+        <button type="button" class="discovery-overall-action" data-discovery-overall>View overall professor profile</button>
+      </section>
+
+      <section class="discovery-section discovery-profile-context" id="discoveryProfileContext" hidden aria-live="polite">
+        <div class="discovery-section-heading">
+          <p class="discovery-context-label" id="discoveryProfileEyebrow"></p>
+          <h2 id="discoveryProfileHeading"></h2>
+          <p id="discoveryProfileDescription"></p>
+        </div>
+        <div class="discovery-profile-actions" id="discoveryProfileActions"></div>
+      </section>
+    </main>
+
+    <section class="home-page" id="homePage">
+      <div class="home-hero">
+        <h1 class="home-title wordmark">
+          <span class="wordmark-nighthawk">MyClass</span>
+          <span class="wordmark-navigator">Navigator</span>
+        </h1>
+        <p class="home-tagline">Your academic navigator.</p>
+        <form class="search-form home-search" data-search-form="home" role="search" aria-label="Search courses or professors">
+          <div class="mode-switch" role="group" aria-label="Search Type">
+            <button type="button" class="mode-option" data-mode="courses" aria-pressed="true">Courses</button>
+            <button type="button" class="mode-option" data-mode="professors" aria-pressed="false">Professors</button>
+          </div>
+          <div class="search-control">
+            <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>
+            <input class="search-input" type="search" placeholder="Search by Course Code or Title" autocomplete="off" role="combobox" aria-label="Search by Course Code or Title" aria-expanded="false" aria-autocomplete="list" aria-controls="homeSearchResults">
+            <button class="search-submit" type="submit">Search</button>
+          </div>
+          <div class="search-results" id="homeSearchResults" aria-label="Search suggestions" aria-live="polite" hidden></div>
+        </form>
+        <div class="home-status-row">
+          <p class="home-search-status" id="homeSearchStatus" role="status" aria-live="polite"></p>
+          <button type="button" class="view-button" id="retryDataButton" hidden>Retry loading data</button>
+        </div>
+        <aside class="public-demo-notice" id="publicDemoNotice" aria-label="Prototype information" hidden>
+          <p class="public-demo-message">You're exploring an early prototype. Live academic data isn't available yet.</p>
+          <div class="public-demo-actions">
+            <a href="/demo/sample">Explore sample profile</a>
+            <a href="/about">Discover our story</a>
+          </div>
+        </aside>
+        <p class="home-helper">Search historical course listings and recorded instructor names.</p>
+        <!-- V7.0 Paper & Ink product showcase: static-first, sample-only, and independent of search. -->
+        <section class="home-showcase" id="homeShowcase" aria-labelledby="homeShowcaseTitle">
+          <div class="home-showcase-head">
+            <div>
+              <h2 id="homeShowcaseTitle">A clearer view of the semester.</h2>
+                <p>Explore both perspectives and keep your options close.</p>
+            </div>
+            <button class="showcase-pause" id="showcasePause" type="button" aria-pressed="false" aria-label="Pause product showcase">Pause</button>
+          </div>
+          <div class="showcase-stage" data-showcase-state="static" aria-live="polite">
+            <button class="showcase-step showcase-previous" type="button" data-showcase-direction="-1" aria-label="Show previous product view"><span aria-hidden="true">←</span></button>
+            <div class="showcase-track" id="showcaseTrack">
+              <article class="showcase-card showcase-card-gpa" data-showcase-card="gpa" data-showcase-position="center" data-showcase-active="true" aria-hidden="false" aria-label="Sample Average GPA and grade distribution">
+                <div class="showcase-gpa-layout"><div class="showcase-gpa-summary"><h3>Average GPA</h3><div class="showcase-gpa-row"><strong data-sample-gpa>3.53</strong><span>/ 4.0</span></div><p class="showcase-outcome-count"><span data-sample-graded>19</span> graded outcomes</p><div class="showcase-rate-strip rate-strip" aria-label="Sample grade rate summaries"><div><span>Pass Rate</span><strong data-sample-pass-rate>100.0%</strong></div><div><span>A Rate</span><strong data-sample-a-rate>63.2%</strong></div><div><span>Withdrawal Rate</span><strong data-sample-withdrawal-rate>0.0%</strong></div></div><a class="showcase-card-link" href="/demo/sample">Open sample profile <span aria-hidden="true">↗</span></a></div><div class="showcase-grade-distribution"><h4>Grade Distribution</h4><div class="showcase-mini-chart vertical-grade-table" id="showcaseMiniGradeChart" aria-label="Fictional sample grade distribution"></div></div></div>
+              </article>
+              <article class="showcase-card showcase-card-experience" data-showcase-card="experience" data-showcase-position="right" data-showcase-active="false" inert aria-hidden="true" aria-label="Sample Student Experience and Would Take Again">
+                <h3>Student Experience</h3>
+                <div class="showcase-experience-layout"><div class="showcase-experience-summary"><div class="showcase-experience-score"><div class="experience-score"><span data-sample-quality>4.8</span> <small>/ 5</small></div><strong class="experience-summary-label">Overall Teaching Quality</strong><p class="experience-response-count">Based on <span data-sample-response-count>4</span> sample ratings</p></div><div id="showcaseExperienceMetricStack" class="showcase-experience-metric-stack"></div></div><div class="showcase-experience-distribution rating-distribution"><h4>Rating Distribution</h4><div class="showcase-rating-list" id="showcaseSampleRatingList" aria-label="Sample fictional rating distribution on a five-point scale"></div></div></div>
+                <a class="showcase-card-link" href="/demo/sample">See the context <span aria-hidden="true">↗</span></a>
+              </article>
+              <article class="showcase-card showcase-card-navigator" data-showcase-card="navigator" data-showcase-position="far" data-showcase-active="false" inert aria-hidden="true" aria-label="Navigator Pins product preview">
+                <h3>Navigator Pins</h3>
+                <p class="showcase-pin-heading">Keep your options close.</p>
+                <div class="showcase-pin-preview" aria-label="Illustrative Navigator Pins preview. Values are placeholders, not academic records.">
+                  <article class="navigator-pin-card showcase-pin-window showcase-pin-window-back" aria-label="Illustrative pin for Professor A">
+                    <div class="showcase-pin-window-head"><span>Navigator Pin</span><span class="showcase-pin-window-controls" aria-hidden="true"><span>−</span><span>×</span></span></div>
+                    <div class="navigator-pin-card-head"><div><strong>Professor A</strong><small>CSCI 1301 · Core Course</small></div><span class="showcase-pin-remove" aria-hidden="true">×</span></div>
+                    <dl class="navigator-pin-metrics"><div><dt>Quality</dt><dd>4.8 / 5</dd></div><div><dt>GPA</dt><dd>3.52</dd></div><div><dt>Again</dt><dd>92%</dd></div></dl>
+                    <div class="navigator-pin-actions"><span class="showcase-pin-open" aria-hidden="true">Open profile ↗</span><span class="showcase-pin-minimize" aria-hidden="true">Minimize</span></div>
+                  </article>
+                  <article class="navigator-pin-card showcase-pin-window showcase-pin-window-front" aria-label="Illustrative pin for Professor B">
+                    <div class="showcase-pin-window-head"><span>Navigator Pin</span><span class="showcase-pin-window-controls" aria-hidden="true"><span>−</span><span>×</span></span></div>
+                    <div class="navigator-pin-card-head"><div><strong>Professor B</strong><small>MATH 1113 · Major Course</small></div><span class="showcase-pin-remove" aria-hidden="true">×</span></div>
+                    <dl class="navigator-pin-metrics"><div><dt>Quality</dt><dd>4.4 / 5</dd></div><div><dt>GPA</dt><dd>3.18</dd></div><div><dt>Again</dt><dd>86%</dd></div></dl>
+                    <div class="navigator-pin-actions"><span class="showcase-pin-open" aria-hidden="true">Open profile ↗</span><span class="showcase-pin-minimize" aria-hidden="true">Minimize</span></div>
+                  </article>
+                </div>
+                <p class="showcase-pin-description">Pin a professor while you explore another. Keep the information you need without jumping between profiles.</p>
+              </article>
+            </div>
+            <button class="showcase-step showcase-next" type="button" data-showcase-direction="1" aria-label="Show next product view"><span aria-hidden="true">→</span></button>
+          </div>
+          <div class="home-showcase-foot">
+            <span class="showcase-dots" role="group" aria-label="Choose product view"><button type="button" data-showcase-dot="gpa" aria-label="Show Average GPA" aria-current="true"></button><button type="button" data-showcase-dot="experience" aria-label="Show Student Experience" aria-current="false"></button><button type="button" data-showcase-dot="navigator" aria-label="Show Navigator Pins" aria-current="false"></button></span>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <main class="about-page" id="aboutPage" hidden>
+      <section class="about-hero about-scroll-stage reveal" data-about-stage="opening">
+        <div class="about-hero-copy"><h1>Navigate your semester. <span>Find your own direction.</span></h1><p class="about-lede"><span>College is complicated enough.</span><span>Choosing your classes shouldn't be.</span></p><div class="about-actions"><a class="about-button" href="/">Explore Courses</a><button class="about-text-link about-info-trigger" type="button" data-about-info="why-navigator">Why Navigator exists <span aria-hidden="true">+</span></button></div></div>
+        <div class="about-hero-route"><svg class="about-hero-route-svg" viewBox="0 0 720 330" role="img" aria-labelledby="aboutHeroRouteTitle aboutHeroRouteDescription"><title id="aboutHeroRouteTitle">A student's academic route</title><desc id="aboutHeroRouteDescription">A student travels from You toward Your success along a curved dotted route.</desc><defs><pattern id="aboutHeroGrid" width="36" height="36" patternUnits="userSpaceOnUse"><path d="M36 0H0V36" fill="none" stroke="currentColor" stroke-width="1" /></pattern></defs><rect width="720" height="330" fill="url(#aboutHeroGrid)" /><path class="about-route-path" d="M52 274 C152 274 116 70 265 110 S404 284 500 194 S604 64 676 58" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-dasharray="10 11" /><circle class="about-route-start" cx="52" cy="274" r="11" fill="currentColor" /><circle class="about-route-destination" cx="676" cy="58" r="15" fill="var(--about-paper)" stroke="currentColor" stroke-width="4" /><circle class="about-route-marker" id="aboutHeroMarker" cx="52" cy="274" r="7" fill="var(--about-paper)" stroke="currentColor" stroke-width="3" /><circle class="about-route-arrival-pulse" id="aboutHeroArrivalPulse" cx="676" cy="58" r="22" fill="none" stroke="currentColor" stroke-width="3" /><g class="about-route-labels"><text x="52" y="311" text-anchor="middle">You</text><text x="676" y="31" text-anchor="end">Your success</text></g></svg></div>
+      </section>
+
+      <section class="about-section registration-problem about-scroll-stage reveal" data-about-stage="registration">
+        <div class="stage-intro"><h2>A few minutes to choose.<br><span>Months to live with that choice.</span></h2><p>Every semester, we find ourselves doing the same thing.</p><ul class="registration-points" aria-label="The places students look before choosing a class"><li data-registration-point>Checking our schedules.</li><li data-registration-point>Reading professor reviews.</li><li data-registration-point>Looking at grade history.</li><li data-registration-point>Asking friends who they recommend.</li></ul><p class="registration-conclusion-copy" data-registration-point>All just to figure out which class to take.</p></div>
+        <div class="registration-stage-shell"><div class="registration-sticky"><div class="registration-artifacts" aria-label="Illustrative fictional registration decision examples"><article class="registration-artifact artifact-schedule"><div class="artifact-chrome"><span></span><span></span><span></span><strong>Schedule</strong></div><div class="artifact-schedule-grid"><span>MON</span><span>WED</span><span>FRI</span><b>9:00</b><i></i><i></i><b>11:00</b><i></i><i></i><b>1:00</b><i></i><i></i></div><p>Five courses. One week.</p></article><article class="registration-artifact artifact-review"><div class="artifact-chrome"><span></span><span></span><span></span><strong>Student Experience</strong></div><blockquote>“The workload made sense once I knew what to expect.”</blockquote><p>Read the context around the course.</p></article><article class="registration-artifact artifact-record"><div class="artifact-chrome"><span></span><span></span><span></span><strong>Academic record</strong></div><div class="artifact-record-line"><strong>Average GPA</strong><span>Historical outcomes</span></div><div class="artifact-record-line"><strong>Course fit</strong><span>Still your decision</span></div><p>One choice. Months of consequences.</p></article></div><p class="registration-disclosure">Illustrative examples, not actual academic records or student reviews.</p><div class="registration-resolution"><p class="registration-resolution-step">Three different places.</p><p class="registration-resolution-step registration-resolution-accent">One academic decision.</p><strong>Why isn't it all in one place?</strong></div></div></div>
+      </section>
+
+      <section class="about-section about-priorities about-scroll-stage reveal" data-about-stage="priorities">
+        <div class="stage-intro"><h2>Different courses.<br><span>Different priorities.</span></h2><p>Imagine you're registering for your next semester.</p></div>
+        <div class="priority-switch" id="priorityScenarioControls" role="tablist" aria-label="Choose a course scenario"><button id="priorityCoreTab" type="button" role="tab" class="priority-switch-button is-active" data-priority-scenario="core" aria-controls="aboutPriorityExercise" aria-selected="true">Core Course</button><button id="priorityMajorTab" type="button" role="tab" class="priority-switch-button" data-priority-scenario="major" aria-controls="aboutPriorityExercise" aria-selected="false">Major Course</button></div>
+        <div class="priority-scenarios" aria-live="polite"><article class="priority-scenario is-active" id="aboutPriorityExercise" data-priority-panel="current" role="tabpanel" aria-labelledby="priorityCoreTab"><div class="priority-context"><p data-priority-copy="line1">You just need to get through this class.</p><p data-priority-copy="line2">It's outside your major, and you already have a busy semester.</p></div><div class="priority-choice-exercise"><p class="priority-question">Which professor would you choose?</p><div class="priority-professor-list" role="radiogroup" aria-label="Choose a fictional professor"><button type="button" class="professor-choice-card" role="radio" aria-checked="false" data-priority-choice="a"><span class="choice-indicator" aria-hidden="true"></span><span class="professor-choice-head"><strong>Professor A</strong></span><span class="professor-choice-metrics"><span><small>Teaching Quality</small><strong>4.8 / 5</strong></span><span><small>Would Take Again</small><strong>94%</strong></span><span><small>Average GPA</small><strong>3.12</strong></span></span><span class="professor-choice-details"><span>Challenging workload</span><span>Hands-on learning</span></span></button><button type="button" class="professor-choice-card" role="radio" aria-checked="false" data-priority-choice="b"><span class="choice-indicator" aria-hidden="true"></span><span class="professor-choice-head"><strong>Professor B</strong></span><span class="professor-choice-metrics"><span><small>Teaching Quality</small><strong>3.8 / 5</strong></span><span><small>Would Take Again</small><strong>80%</strong></span><span><small>Average GPA</small><strong>3.71</strong></span></span><span class="professor-choice-details"><span>Manageable workload</span><span>Flexible assignments</span></span></button></div><div class="priority-feedback-row"><p class="priority-feedback" id="aboutPriorityFeedback" role="status" aria-live="polite"></p><button type="button" class="priority-switch-action" data-priority-switch-action hidden></button></div></div></article></div><p class="priority-disclosure">Fictional demonstration only. These values are illustrative and are not associated with actual professors or university records.</p>
+      </section>
+
+      <section class="about-section about-turning about-scroll-stage reveal" data-about-stage="turning">
+        <div class="turning-sticky"><div class="turning-copy"><p data-turning-copy="question">So, who would you choose?</p><h2 data-turning-copy="depends">It depends.</h2><div class="turning-lines"><p data-turning-copy="grade">Sometimes, it's about the grade.</p><p data-turning-copy="experience">Sometimes, it's about the experience.</p></div><strong data-turning-copy="answer">Why not know both before you decide?</strong></div></div>
+      </section>
+
+      <section class="about-section about-product-story about-showcase about-scroll-stage reveal" id="perspectives" data-about-stage="product">
+        <div class="about-product-surface"><div class="product-story-intro"><div class="product-perspective-intros"><p>What are other students saying?</p><p>What are the numbers saying?</p></div><h2>Two perspectives.<br><span>One informed decision.</span></h2><p>See the experience. Understand the outcome. Decide what matters to you.</p><button class="about-text-link about-info-trigger" type="button" data-about-info="two-perspectives">Understand the two perspectives <span aria-hidden="true">+</span></button></div>
+        <div class="about-product-stage"><div class="about-product-sticky"><div class="about-product-window"><div class="about-product-window-chrome"><span class="window-dot"></span><span class="window-dot"></span><span class="window-dot"></span><strong>MyClassNavigator</strong></div><div class="about-product-tabs" id="aboutProductControls" role="tablist" aria-label="Choose product perspective"><button id="aboutProductViewExperienceTab" type="button" role="tab" aria-selected="true" aria-controls="aboutProductViewExperience" data-about-product-view="experience">Student Experience</button><button id="aboutProductViewGpaTab" type="button" role="tab" aria-selected="false" aria-controls="aboutProductViewGpa" data-about-product-view="gpa">Average GPA</button></div><div class="product-preview-grid" data-about-product-grid>
+            <article class="product-preview product-preview-journey is-active" id="aboutProductViewExperience" data-about-product-panel="experience" role="tabpanel" aria-labelledby="aboutProductViewExperienceTab"><div class="about-preview-layout about-experience-layout"><div class="about-preview-summary"><div class="showcase-stat journey-stat"><span>Overall Teaching Quality</span><strong><span data-sample-quality>4.8</span> <small>/ 5</small></strong><em>Based on <span data-sample-response-count>4</span> sample ratings</em></div><div id="aboutExperienceMetricStack" class="about-preview-metric-stack"></div></div><div class="about-preview-distribution"><h4>Rating Distribution</h4><div class="showcase-rating-list" id="aboutSampleRatingList" aria-label="Illustrative fictional rating distribution"></div><p class="about-note">Total sample responses: <span data-sample-response-count>4</span></p></div></div></article>
+            <article class="product-preview product-preview-outcome" id="aboutProductViewGpa" data-about-product-panel="gpa" role="tabpanel" aria-labelledby="aboutProductViewGpaTab" aria-hidden="true" inert><div class="about-preview-layout about-gpa-layout"><div class="about-preview-summary"><div class="showcase-stat"><span>Average GPA</span><strong><span data-sample-gpa>3.53</span> <small>/ 4.0</small></strong><em><span data-sample-graded>19</span> graded outcomes</em></div><div class="showcase-rate-row"><div><span>A Rate</span><strong data-sample-a-rate>63.2%</strong></div><div><span>Withdrawal Rate</span><strong data-sample-withdrawal-rate>0.0%</strong></div></div></div><div class="about-preview-distribution"><h4>Grade Distribution</h4><div class="showcase-grade-chart" id="aboutSampleGradeChart" role="img" aria-label="Illustrative fictional grade distribution"></div></div></div></article>
+          </div></div><div class="showcase-closing"><p data-product-conclusion="outcome">The grade is the <span class="showcase-outcome-word">outcome.</span></p><p data-product-conclusion="journey">The experience is the <span class="showcase-journey-word">journey.</span></p><strong data-product-conclusion="choice">What matters most is up to you.</strong></div></div></div>
+        <p class="showcase-disclosure">Fictional sample data · not a live course or professor record. <a class="about-sample-link" href="/demo/sample">Open sample profile <span aria-hidden="true">↗</span></a></p></div>
+      </section>
+
+      <section class="about-section about-future-concepts reveal" id="future-concepts"><div class="stage-intro"><h2>Same course.<br><span>Different routes.</span></h2><p>Two professors. One place to compare.</p><button class="about-text-link about-info-trigger" type="button" data-about-info="future-comparison">Learn about future comparisons <span aria-hidden="true">+</span></button></div><div class="future-concept-list"><article class="future-comparison-preview"><h3>Professor comparison</h3><div class="future-perspective-switch" role="tablist" aria-label="Choose comparison perspective"><button type="button" class="is-active" aria-selected="true" data-future-perspective="experience">Student Experience</button><button type="button" aria-selected="false" data-future-perspective="gpa">Average GPA</button></div><div class="future-professor-preview"><div><strong>Professor A</strong><span class="future-value" data-future-experience>Teaching Quality <b>4.8 / 5</b></span><span class="future-value" data-future-gpa hidden>Average GPA <b>3.12</b></span><span class="future-value" data-future-experience>Would Take Again <b>94%</b></span></div><div><strong>Professor B</strong><span class="future-value" data-future-experience>Teaching Quality <b>3.8 / 5</b></span><span class="future-value" data-future-gpa hidden>Average GPA <b>3.71</b></span><span class="future-value" data-future-experience>Would Take Again <b>80%</b></span></div></div><span class="concept-status">Coming soon. Fictional comparison concept.</span></article><article class="future-signals-preview"><h3>Know what lies ahead.</h3><p>A little heads-up from students who've been there.</p><div class="course-signal-list" aria-label="Potential Course Signals"><span>Exam heavy.</span><span>Heavy reading.</span><span>Group projects.</span><span>Flexible deadlines.</span><span>Attendance matters.</span></div><span class="concept-status">Coming soon. Potential Course Signals concept.</span><button class="about-text-link about-info-trigger" type="button" data-about-info="course-signals">About Course Signals <span aria-hidden="true">+</span></button></article></div></section>
+
+        <section class="about-section free-support-section reveal" id="pricing" data-experimental="pricing"><div class="free-support-surface"><div class="free-support-heading"><h2>Free. No catch.</h2><p><span>Your education is already an investment.</span><span>Understanding your options shouldn't cost you extra.</span></p></div><div class="access-note"><div class="access-statements" aria-label="Free access commitments"><div class="access-commitment"><svg class="free-access-icon" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5.5h11a2 2 0 0 1 2 2V18H7a2 2 0 0 1-2-2zM5 5.5V4h10a2 2 0 0 1 2 2v1.5"/><path d="M18 10h2v4h-2a2 2 0 0 1 0-4Z"/></svg><p>No subscriptions.</p></div><div class="access-commitment"><svg class="free-access-icon" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><p>No paywalls.</p></div><div class="access-commitment"><svg class="free-access-icon" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 18h6"/></svg><p>No app downloads.</p></div></div><p class="access-just-students">Just students helping students.</p><span class="pricing-label">Core academic information remains free; available data still depends on verified coverage.</span><button class="about-text-link about-info-trigger" type="button" data-about-info="why-free">Why is it free? <span aria-hidden="true">+</span></button></div></div></section>
+
+      <section class="about-section about-closing reveal"><div class="closing-surface"><div class="closing-route-motif" aria-hidden="true"><svg class="closing-compass" viewBox="0 0 32 32"><circle cx="16" cy="16" r="11"/><path d="m20 12-3 8-8 3 3-8z"/></svg></div><h2><span>Built by Students.</span><span>Made for Students.</span></h2><p class="closing-copy">We're navigating college, just like you.</p><p class="closing-copy">We're not choosing the direction for students. We're giving them the tools to find their own direction.</p><p class="closing-signature">With love, from your fellow students.</p><div class="closing-actions"><a class="about-button" href="/">Start exploring</a><button class="closing-support-note support-inline-trigger" type="button" aria-label="Optional support"><span class="closing-heart" aria-hidden="true">♥</span> Support our journey</button></div><footer class="about-closing-footer"><details class="transparency-disclosure" id="transparency"><summary>Data &amp; Transparency</summary><p>Course and instructor records come from supplied historical source data. Coverage, unavailable values, populations, and terms are labeled where possible. Historical outcomes do not guarantee future results, current assignments, enrollment, or live seats. MyClassNavigator is an independent concept and does not claim official university endorsement. Fictional sample values on this page are illustrative only and are not live course or professor records.</p></details><p class="closing-footer">Independent. Student-led. Made with purpose.</p><a class="closing-footer-github" href="https://github.com/MyClassNavigator" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5a9.5 9.5 0 0 0-3 18.51c.47.09.64-.2.64-.45v-1.7c-2.62.57-3.17-1.11-3.17-1.11-.43-1.1-1.05-1.39-1.05-1.39-.86-.59.07-.58.07-.58.95.07 1.45.98 1.45.98.85 1.45 2.23 1.3 2.78.79.09-.62.33-1.03.6-1.27-2.09-.24-4.29-1.05-4.29-4.67 0-1.03.37-1.87.98-2.53-.1-.24-.42-1.2.09-2.5 0 0 .8-.26 2.62.97A9.1 9.1 0 0 1 12 7.24c.81 0 1.62.14 2.38.41 1.82-1.23 2.62-.97 2.62-.97.51 1.3.19 2.26.09 2.5.61.66.98 1.5.98 2.53 0 3.63-2.21 4.43-4.31 4.66.34.3.64.87.64 1.75v2.6c0 .25.17.54.65.45A9.5 9.5 0 0 0 12 2.5Z"/></svg><span>MyClassNavigator on GitHub</span></a></footer></div></section>
+    </main>
+
+    <main class="journal-page" id="journalPage" hidden>
+      <section class="about-section journal-publication reveal" data-journal-section id="journal" aria-labelledby="journal-title">
+        <!-- Historical copy reference for regression coverage only; it is not displayed: A little bit of college, life, and everything in between. Five classes. A million possibilities. -->
+        <div class="journal-heading"><p class="journal-back-link"><a href="/about">← About the Navigator</a></p><h1 id="journal-title"><span>Between</span> <span class="journal-title-accent">Semesters.</span></h1><p>Because navigating college is about more than choosing classes.</p></div>
+        <article class="journal-featured"><div class="journal-art"><svg class="journal-route-svg" viewBox="0 0 600 240" role="img" aria-labelledby="journalRouteTitle journalRouteDescription"><title id="journalRouteTitle">A student's route between semesters</title><desc id="journalRouteDescription">A conceptual Navigator route begins with where you are, passes through learning and exploring, and arrives at what's next.</desc><rect width="600" height="240" fill="var(--surface-inset)" /><path class="journal-route-path" d="M48 176 C120 176 86 58 196 64 S300 204 378 132 S470 44 548 48" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-dasharray="10 9" /><circle cx="48" cy="176" r="10" fill="currentColor" /><circle cx="548" cy="48" r="14" fill="var(--surface)" stroke="currentColor" stroke-width="4" /><text x="48" y="214" fill="currentColor">Where you are</text><text x="168" y="50" fill="currentColor">Learning</text><text x="350" y="170" fill="currentColor">Exploring</text><text x="548" y="28" text-anchor="end" fill="currentColor">What's next</text></svg></div><div class="journal-feature-copy"><h2>For the road ahead.</h2><p>A collection of ideas, experiences, and practical advice to help you find your way through college.</p></div></article>
+        <div class="journal-reading-head"><h2>A little something to read.</h2><span class="journal-disclosure">Articles coming soon.</span></div><div class="journal-preview-grid" aria-label="Upcoming Navigator Journal articles"><article class="journal-preview journal-preview-easy-a"><div class="journal-preview-art" aria-hidden="true"><span>Easy A?</span></div><div class="journal-preview-copy"><h3>Is an easy A always worth it?</h3><p>Sometimes the grade isn't the whole story.</p></div></article><article class="journal-preview journal-preview-schedule"><div class="journal-preview-art" aria-hidden="true"><svg class="journal-schedule-svg" viewBox="0 0 260 130" role="img" aria-label="Illustrative weekly class schedule"><rect x="22" y="18" width="216" height="92" rx="6" fill="var(--surface)" stroke="var(--border)" /><path d="M22 42H238M22 65H238M22 88H238M76 18V110M130 18V110M184 18V110" stroke="var(--border)" stroke-width="1" opacity=".7" /><rect x="84" y="45" width="36" height="16" rx="3" fill="var(--brand-primary)" /><rect x="138" y="68" width="36" height="16" rx="3" fill="var(--brand-secondary)" /><rect x="30" y="91" width="36" height="12" rx="3" fill="var(--brand-primary)" opacity=".75" /><circle cx="49" cy="30" r="3" fill="var(--brand-secondary)" /><circle cx="103" cy="30" r="3" fill="var(--brand-secondary)" /><circle cx="157" cy="30" r="3" fill="var(--brand-secondary)" /><circle cx="211" cy="30" r="3" fill="var(--brand-secondary)" /></svg></div><div class="journal-preview-copy"><h3>Not every semester needs to be your hardest.</h3><p>Finding your own academic balance.</p></div></article></div>
+      </section>
+    </main>
+
+    <section class="results-page" id="resultsPage" hidden>
+      <div class="results-heading">
+        <p class="results-context" id="resultsType"></p>
+        <h1 id="resultsTitle"></h1>
+        <p id="resultsCount"></p>
+        <div class="results-filter field">
+          <label for="resultsPrerequisiteFilter">Course requirements</label>
+          <select id="resultsPrerequisiteFilter">
+            <option value="all">All courses</option>
+            <option value="none-listed">No prerequisites</option>
+            <option value="prerequisites-required">Prerequisites required</option>
+          </select>
+        </div>
+      </div>
+      <div class="full-results-list" id="fullResultsList"></div>
+      <div class="disclosure-footer">Search uses historical source records. Course records do not indicate future teaching assignments.</div>
+    </section>
+
+    <main class="course-area" id="coursePage" hidden>
+      <div class="course-profile-identity" id="courseProfileIdentity" aria-label="Course identity"></div>
+      <div class="tablist" role="tablist" aria-label="Course tabs">
+        <button class="tab" type="button" role="tab" aria-selected="true" aria-controls="panel-experience" tabindex="0" data-tab="experience" id="tab-experience">Student Experience</button>
+        <button class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-gpa" tabindex="-1" data-tab="gpa" id="tab-gpa">Average GPA</button>
+      </div>
+
+      <section id="panel-experience" class="panel active" role="tabpanel" aria-labelledby="tab-experience" tabindex="0"></section>
+      <section id="panel-gpa" class="panel" role="tabpanel" aria-labelledby="tab-gpa" tabindex="0"></section>
+
+      <div class="filter-toolbar" id="courseFilterToolbar" aria-label="Course filters">
+        <div class="field">
+          <label for="termFilter">Terms</label>
+          <select id="termFilter" aria-label="Filter by academic term">
+            <option value="all">All Terms</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="instructorFilter">Instructors</label>
+          <select id="instructorFilter" aria-label="Filter by instructor">
+            <option value="all">All Instructors</option>
+          </select>
+        </div>
+        <div class="filter-popover-wrap">
+          <button type="button" class="filter-toggle" id="filtersToggleButton" aria-expanded="false" aria-controls="courseSecondaryFilters">Filter Options</button>
+          <div class="filter-popover" id="courseSecondaryFilters" hidden>
+            <div class="field" id="gpaRangeField">
+              <label for="gpaRangeFilter">GPA Range</label>
+              <select id="gpaRangeFilter" aria-label="Filter instructors by GPA range" disabled title="Verified GPA data is not available for this course."><option value="all">GPA Range Unavailable</option></select>
+            </div>
+            <div class="field" id="gradePopulationField">
+              <label for="gradePopulationFilter">Grade Population</label>
+              <select id="gradePopulationFilter" aria-label="Filter by grade population" disabled title="Population information is not available for this course."><option value="">Population Information Unavailable</option></select>
+            </div>
+            <p class="filter-popover-note" id="filterPopoverNote">No additional verified filters are available for this course.</p>
+          </div>
+        </div>
+      </div>
+
+      <section class="instructor-section" id="instructorSection" aria-labelledby="instructor-section-title">
+        <div class="instructor-section-head">
+          <div>
+            <h3 id="instructor-section-title" class="section-heading">Instructors</h3>
+            <span class="instructor-count" id="instructorCount"></span>
+          </div>
+          <div class="instructor-section-actions">
+            <button type="button" class="compare-toggle-button" id="compareToggleButton" aria-pressed="false">Compare Instructors</button>
+            <button type="button" class="clear-filter-button" id="clearInstructorFilter" hidden>Clear Instructor Filter</button>
+          </div>
+        </div>
+        <p class="compare-instruction" id="compareInstruction" hidden></p>
+        <div class="table-view-toolbar">
+          <div class="table-view-toggle" id="instructorViewToggle" role="group" aria-label="Instructor Table View">
+            <button type="button" data-instructor-view="overview" aria-pressed="true">Overview</button>
+            <button type="button" data-instructor-view="breakdown" aria-pressed="false">Grade Breakdown</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table id="instructorTable">
+            <thead id="instructorTableHead">
+              <tr>
+                <th scope="col">Instructor</th>
+                <th scope="col">Teaching Quality</th>
+                <th scope="col">Would Take Again</th>
+                <th scope="col">Difficulty</th>
+                <th scope="col">Responses</th>
+              </tr>
+            </thead>
+            <tbody id="instructorTableBody"></tbody>
+          </table>
+        </div>
+        <div class="unlisted-disclosure" id="unlistedInstructorDisclosure" hidden></div>
+      </section>
+
+      <details class="data-details course-data-details" id="courseDataDetails">
+        <summary>Data Details</summary>
+        <div id="courseDataDetailsContent"></div>
+      </details>
+
+      <aside class="compare-tray" id="compareTray" aria-label="Compare Instructors" hidden></aside>
+
+      <div class="disclosure-footer">Historical source records only · No current teaching assignments are implied.</div>
+    </main>
+
+    <section class="professor-page" id="professorPage" hidden>
+      <div id="demoProfessorSearchMount" hidden></div>
+      <div class="professor-heading">
+        <div class="profile-heading-row">
+          <h1 id="professorName"></h1>
+          <!-- V6.4 My Navigator save control. State is refreshed from the stable instructor identifier. -->
+           <div class="profile-heading-actions">
+             <button class="profile-navigator-button" id="professorNavigatorButton" type="button" data-navigator-action="toggle" data-navigator-type="professor" aria-pressed="false" title="Save for Later" aria-label="Save professor for later">
+               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4.5A2.5 2.5 0 0 1 8.5 2H19v19l-6.5-3.5L6 21z"/></svg>
+             </button>
+             <button class="profile-pin-button" id="professorPinButton" type="button" data-pin-action="toggle" aria-pressed="false" title="Pin professor context" aria-label="Pin professor context">
+               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4 6 6M12 2l10 10-4 1-4 8-2-7-7-2 8-4z"/></svg>
+             </button>
+             <button class="profile-share-button" type="button" data-profile-share title="Share profile" aria-label="Share profile">
+               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.5M8.2 13.2l7.6 4.5"/></svg>
+             </button>
+             <span class="profile-share-status" data-profile-share-status role="status" aria-live="polite"></span>
+           </div>
+        </div>
+        <p id="professorDepartment" hidden></p>
+        <p id="professorTeachingDepartments" hidden></p>
+        <p class="professor-institution" data-institution-name>Institution</p>
+        <details class="data-details professor-data-details" id="professorDataDetails">
+          <summary>Data Details</summary>
+          <div id="professorDataDetailsText"></div>
+        </details>
+      </div>
+      <section class="professor-dashboard" aria-labelledby="professor-dashboard-title">
+        <h2 id="professor-dashboard-title" class="sr-only">Professor Overview</h2>
+        <div class="professor-course-context" aria-live="polite">
+          <strong tabindex="-1" id="professorSelectedCourseCode">All Courses</strong>
+          <span id="professorScopeDescription">Professor-wide information</span>
+          <button type="button" class="view-button" id="professorScopeReset" hidden>All Courses</button>
+          <span id="professorSelectedCourseTitle"></span>
+          <span id="professorSelectedCourseDepartment" hidden></span>
+          <span id="professorSelectedCourseTerms" hidden></span>
+          <a id="professorAllInstructors" hidden>All Instructors</a>
+        </div>
+        <div class="tablist professor-tabs" role="tablist" aria-label="Professor profile tabs"><button class="tab" type="button" role="tab" id="professor-tab-experience" aria-controls="professor-panel-experience" aria-selected="true" tabindex="0">Student Experience</button><button class="tab" type="button" role="tab" id="professor-tab-gpa" aria-controls="professor-panel-gpa" aria-selected="false" tabindex="-1">Average GPA</button></div>
+        <div class="professor-dashboard-shell">
+          <div id="professorCoursePickerAnchor" class="professor-course-picker-anchor">
+          <div id="professorCoursePickerHost" class="professor-course-picker-host">
+            <section class="professor-course-picker" aria-labelledby="professor-course-picker-title">
+              <div class="professor-course-picker-head">
+                <h2 id="professor-course-picker-title" class="section-heading">Courses Taught</h2>
+                <span class="professor-course-count" id="professorCourseCount"></span>
+              </div>
+              <div class="professor-course-list" id="professorCourses" role="group" aria-label="Courses Taught"></div>
+              <div class="professor-mobile-records" aria-label="Teaching records"></div>
+              <button type="button" class="professor-course-more" id="professorShowAllCourses" hidden>Show All Courses</button>
+            </section>
+
+          </div>
+          </div>
+          <div id="demoProfessorCoursePickerHost" class="professor-course-picker-host" hidden></div>
+          <section id="professor-panel-experience" class="professor-panel active" role="tabpanel" aria-labelledby="professor-tab-experience"></section>
+        </div>
+        <section id="professor-panel-gpa" class="professor-panel" role="tabpanel" aria-labelledby="professor-tab-gpa" hidden></section>
+      </section>
+      <p class="professor-disclosure">Historical source records only · not a current or future teaching assignment.</p>
+    </section>
+
+    <main class="comparison-page" id="comparisonPage" hidden>
+      <a class="back-link" id="comparisonBackLink" href="/">← Back to course</a>
+      <header class="workspace-heading comparison-heading">
+        <h1>Same course. Different perspectives.</h1>
+        <p>Academic outcomes and classroom experience stay separate. You decide what matters for this course.</p>
+      </header>
+      <div class="comparison-toolbar"><button type="button" class="ghost-button" id="comparisonClearButton">Return to course profile</button></div>
+      <div class="comparison-content" id="comparisonContent"></div>
+    </main>
+
+    <main class="demo-page" id="demoPage" hidden>
+      <a class="demo-return" href="/">← Back to search</a>
+      <header class="demo-heading">
+        <h1>DEMO</h1>
+        <p class="demo-context-note">Illustrative data only. Not actual academic records.</p>
+      </header>
+      <div id="demoSearchMount"></div>
+      <section class="demo-search-surface" id="demoSearchSurface" aria-label="Explore the demo and academic profiles">
+        <form class="search-form home-search demo-search" id="demoSearchForm" data-search-form="demo" role="search" aria-label="Search the demo and academic profiles">
+          <div class="mode-switch" role="group" aria-label="Search by">
+            <button type="button" class="mode-option" data-demo-search-mode="courses" aria-pressed="true">Search by Course</button>
+            <button type="button" class="mode-option" data-demo-search-mode="professors" aria-pressed="false">Search by Professor</button>
+          </div>
+          <div class="search-control">
+            <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 5 5"></path></svg>
+            <input class="search-input" id="demoSearchInput" type="search" placeholder="Search the sample course" autocomplete="off" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="demoSearchResults" />
+            <button class="search-submit" type="submit">Search</button>
+          </div>
+          <div class="search-results" id="demoSearchResults" role="listbox" aria-label="Demo search suggestions" hidden></div>
+        </form>
+        <div id="demoSubmittedResults" class="discovery-result-options" hidden></div>
+        <div class="demo-suggested-searches" aria-label="Suggested searches">
+          <span>Try exploring</span>
+          <button type="button" data-demo-suggestion="ENTR 3010" data-demo-suggestion-mode="courses">ENTR 3010</button>
+          <button type="button" data-demo-suggestion="Doc Compass" data-demo-suggestion-mode="professors">Doc Compass</button>
+        </div>
+      </section>
+      <div class="demo-overview course-identity demo-course-identity" id="demoCourseIdentity" data-demo-course-code="ENTR 3010" aria-label="Sample course identity"></div>
+      <div class="tablist demo-tabs" role="tablist" aria-label="Sample profile tabs">
+        <button class="tab" type="button" role="tab" id="demo-tab-experience" aria-controls="demo-panel-experience" aria-selected="true" tabindex="0">Student Experience</button>
+        <button class="tab" type="button" role="tab" id="demo-tab-gpa" aria-controls="demo-panel-gpa" aria-selected="false" tabindex="-1">Average GPA</button>
+      </div>
+      <section class="demo-panel" id="demo-panel-gpa" role="tabpanel" aria-labelledby="demo-tab-gpa" tabindex="0">
+        <div class="gpa-grid">
+          <section class="gpa-summary">
+            <div class="profile-primary-metric" aria-label="Average GPA 3.53 out of 4.0; 2 sections tracked">
+              <div class="profile-metric-score"><span class="profile-metric-number" data-sample-gpa>3.53</span><span class="profile-metric-scale">/ 4.0</span></div>
+              <div class="profile-metric-context"><span class="profile-metric-label">Average GPA</span><span class="profile-metric-coverage"><span data-sample-sections>2</span> sections tracked</span></div>
+            </div>
+            <div class="compact-stats profile-coverage" aria-label="Sample academic coverage">
+              <div class="coverage-card"><strong data-sample-sections>2</strong><span>Sections</span></div>
+              <div class="coverage-card"><strong data-sample-professors>1</strong><span>Professors</span></div>
+              <div class="coverage-card"><strong data-sample-semesters>2</strong><span>Semesters</span></div>
+            </div>
+          </section>
+          <article class="card distribution-card">
+            <div class="card-header"><h2 class="card-title">Grade Distribution</h2></div>
+            <div class="grade-table vertical-grade-table" id="demoSampleGradeChart" aria-label="Sample fictional grade distribution"></div>
+            <p class="gpa-note">Fictional demonstration data · <span data-sample-outcomes>19</span> reported outcomes.</p>
+            <div class="rate-strip" aria-label="Sample grade rate summaries">
+              <div><span>Pass Rate</span><strong data-sample-pass-rate>100.0%</strong></div>
+              <div><span>A Rate</span><strong data-sample-a-rate>63.2%</strong></div>
+              <div><span>Withdrawal Rate</span><strong data-sample-withdrawal-rate>0.0%</strong></div>
+            </div>
+            <details class="data-details demo-grade-details"><summary>Data Details</summary><p>Pass Rate uses A–D outcomes divided by all reported outcomes. A Rate uses A outcomes divided by all reported outcomes. Withdrawal Rate uses W outcomes divided by all reported outcomes. Average GPA excludes W.</p></details>
+          </article>
+        </div>
+        <div id="demoInstructorTableMount"></div>
+      </section>
+      <section class="demo-panel active" id="demo-panel-experience" role="tabpanel" aria-labelledby="demo-tab-experience" tabindex="0">
+        <div class="experience-summary" aria-label="Sample Student Experience Summary">
+          <article class="experience-score-card"><div class="profile-primary-metric" aria-label="Quality 4.8 out of 5; 4 student ratings"><span class="sr-only">Based on 4 sample ratings</span><div class="profile-metric-score"><span class="profile-metric-number"><span data-sample-quality>4.8</span></span><span class="profile-metric-scale">/ 5</span></div><div class="profile-metric-context"><span class="profile-metric-label">Quality</span><span class="profile-metric-coverage"><span data-sample-response-count>4</span> student ratings</span></div></div><div class="experience-metric-list" aria-label="Sample student experience metrics"><div class="experience-metric"><div class="experience-metric-head"><span>Teaching Quality</span><strong><span data-sample-quality>4.8</span> / 5</strong></div><div class="metric-progress" data-sample-quality-progress role="img" aria-label="Teaching Quality 4.8 out of 5"><span style="width:95%"></span></div></div><div class="experience-metric"><div class="experience-metric-head"><span>Would Take Again</span><strong data-sample-take-again>100%</strong></div><div class="metric-progress" data-sample-take-again-progress role="img" aria-label="Would Take Again 100 percent"><span style="width:100%"></span></div></div><div class="experience-metric"><div class="experience-metric-head"><span>Difficulty</span><strong><span data-sample-difficulty>2.4</span> / 5</strong></div><div class="difficulty-scale" id="demoSampleDifficultyScale" role="img" aria-label="Course difficulty 2.4 out of 5"></div></div></div></article>
+          <article class="rating-distribution"><h3 class="card-title">Rating Distribution</h3><div class="rating-bars" id="demoSampleRatingList" aria-label="Sample fictional rating distribution on a five-point scale"></div><p class="about-note">Total Response Count: <span data-sample-response-count>4</span> · Fictional demonstration data.</p></article>
+        </div>
+        <div class="reviews-panel">
+          <div class="review-section-head"><h2 class="card-title">Student Reviews</h2><div class="review-section-actions"><details class="review-data-details"><summary>Data Details</summary><p>Fictional demonstration content only. It is not verified institutional feedback.</p></details><button type="button" class="share-button" id="demoShareExperienceButton" data-review-open>Share Your Experience</button></div></div>
+          <div class="feedback-controls demo-review-controls" aria-label="Sample review demonstration controls">
+            <span class="source-note" id="demoReviewStatus" role="status" aria-live="polite">Temporary demonstration reviews are local to this visit and visible only for testing.</span>
+            <span class="demo-review-buttons"><button type="button" class="view-button" id="demoResetReviewsButton">Reset simulated reviews</button></span>
+          </div>
+          <article class="review-card student-review-card sample-review-card">
+            <header class="student-review-header">
+              <div class="student-review-course">
+                <div class="student-review-course-line"><strong class="student-review-code">ENTR 3010</strong><span class="student-review-title">Creativity, Innovation &amp; Entrepreneurial Mindset</span></div>
+                <p class="student-review-context">Doc Compass · Fictional Instructor · Sample Spring 2026</p>
+              </div>
+              <time class="student-review-date" datetime="2026-04-18">Apr 18, 2026</time>
+            </header>
+            <div class="student-review-metrics" aria-label="Fictional review metrics">
+              <div class="student-review-metric"><span class="student-review-label">Quality</span><strong class="student-review-value" style="color:var(--rating-green)">5.0 / 5</strong><span class="review-quality-track" role="img" aria-label="Teaching quality 5.0 out of 5"><span class="review-quality-fill" style="width:100%;background:var(--rating-green)"></span></span></div>
+              <div class="student-review-metric"><span class="student-review-label">Difficulty</span><strong class="student-review-value" style="color:var(--rating-yellow)">3.0 / 5</strong><span class="review-difficulty-scale" role="img" aria-label="Course difficulty 3.0 out of 5"><span class="review-difficulty-segment"><span class="review-difficulty-fill" style="width:100%;background:var(--rating-yellow)"></span></span><span class="review-difficulty-segment"><span class="review-difficulty-fill" style="width:100%;background:var(--rating-yellow)"></span></span><span class="review-difficulty-segment"><span class="review-difficulty-fill" style="width:100%;background:var(--rating-yellow)"></span></span><span class="review-difficulty-segment"><span class="review-difficulty-fill" style="width:0%;background:var(--rating-yellow)"></span></span><span class="review-difficulty-segment"><span class="review-difficulty-fill" style="width:0%;background:var(--rating-yellow)"></span></span></span></div>
+              <div class="student-review-metric"><span class="student-review-label">Take again</span><strong class="student-review-value" style="color:var(--rating-green)">Yes</strong></div>
+              <div class="student-review-metric"><span class="student-review-label">Self-Reported Grade</span><strong class="student-review-value" style="color:var(--rating-yellow-green)">B</strong></div>
+            </div>
+            <div class="student-review-content">
+              <p class="student-review-text">“Illustrative review, not included in the ratings: Weekly milestones made the workload predictable. The instructor used practical examples, and attendance expectations were clear from the start.”</p>
+              <div class="student-review-tags" aria-label="Review categories"><span class="student-review-tag">Workload</span><span class="student-review-tag">Teaching style</span><span class="student-review-tag">Attendance</span></div>
+            </div>
+            <footer class="student-review-footer">
+              <div class="helpful-demo">
+                <button class="helpful-demo-button" id="demoHelpfulButton" type="button" aria-pressed="false" aria-describedby="demoHelpfulNote" aria-label="Mark this fictional review helpful in the temporary demo">
+                  <svg class="review-helpful-icon" aria-hidden="true" viewBox="0 0 24 24" focusable="false"><path d="M7.5 10.25v9.25H4.25a1.25 1.25 0 0 1-1.25-1.25v-6.75a1.25 1.25 0 0 1 1.25-1.25H7.5Zm0 0 3.3-6.1a1.8 1.8 0 0 1 3.38.86v2.5h4.18a2 2 0 0 1 1.96 2.39l-1.2 6.75a2 2 0 0 1-1.96 1.66H7.5V10.25Z"/></svg><span>Helpful</span><strong id="demoHelpfulCount">0</strong>
+                  <span class="helpful-burst" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>
+                </button>
+                <span id="demoHelpfulNote">Temporary demo only. This reaction is not saved or included in academic or teaching quality calculations.</span>
+                <span class="sr-only" id="demoHelpfulStatus" role="status" aria-live="polite"></span>
+              </div>
+              <p class="student-review-disclosure">Fictional review for demonstration purposes.</p>
+            </footer>
+          </article>
+          <div id="demoReviewListMount"></div>
+        </div>
+      </section>
+      <div class="disclosure-footer">Fictional prototype content · Do not interpret as official UNG course, grade, professor, or review information.</div>
+    </main>
+    <main id="policyPage" class="policy-page" hidden>
+      <article id="policy-terms" hidden>
+        <h1>Terms of Use</h1>
+        <p>MyClassNavigator is an independent, student-built beta. It is not affiliated with or endorsed by the University of North Georgia (UNG).</p>
+        <h2>Planning your semester</h2>
+        <p>Use Navigator for context, not as a registration service. Historical records do not predict your grades, who will teach a course, or whether a seat will be available. Confirm requirements and registration details through official university channels.</p>
+        <h2>Reviews and original work</h2>
+        <p>Student reviews express individual experiences and opinions. Demonstration reviews are fictional. Do not impersonate or harass others or share another person’s private information.</p>
+        <p>The creators retain rights in their original design, writing, and software. University names, catalog materials, and other third-party works remain the property of their respective owners. Access does not grant permission to redistribute restricted records. For general support or questions about these terms, email <a href="mailto:noctivehq@gmail.com">noctivehq@gmail.com</a>.</p>
+        <h2>Beta limitations</h2>
+        <p>The beta is provided as available. To the extent permitted by law, the creators do not warrant that it is complete, accurate, or uninterrupted and are not liable for indirect losses from reliance on it. Nothing here excludes rights or liabilities that applicable law does not allow us to limit.</p>
+      </article>
+      <article id="policy-privacy" hidden>
+        <h1>Privacy Policy</h1>
+        <h2>What stays in your browser</h2>
+        <p>My Navigator bookmarks and recent views use this browser’s local storage. Clearing this site’s browser data removes them. Navigator Pins and fictional review entries stay in memory and reset on reload. The public beta does not submit demo feedback, moods, ratings, or self-reported grades to a review server.</p>
+        <h2>What leaves your device</h2>
+        <p>Your browser requests pages, assets, and data from the host. A URL can contain a course, professor, search, or filter, so opening or sharing it can disclose those details. The public frontend has no application analytics tracker or advertising script. Visits are not anonymous: <a href="https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages">GitHub Pages logs visitor IP addresses for security</a>.</p>
+        <p>Following external links or choosing a share destination sends information to that service under its own policies. See the <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub Privacy Statement</a> for hosting practices, or email <a href="mailto:noctivehq@gmail.com">noctivehq@gmail.com</a> with privacy concerns.</p>
+      </article>
+      <article id="policy-data-transparency" hidden>
+        <h1>Data Transparency</h1>
+        <h2>Catalog details and teaching assignments</h2>
+        <p>The beta includes a limited subset of course information from the university catalog, not a live schedule. Historical teaching assignments are withheld pending confirmation of redistribution permissions. A missing record does not mean a course was never offered.</p>
+        <h2>Grades and student experiences</h2>
+        <p>No verified grade distributions are included in the public beta. An unavailable official GPA is N/A, not zero. A self-reported grade is optional, unverified, and never contributes to official GPA. Student opinions are not university evaluations.</p>
+        <h2>Reading the Sample Profile</h2>
+        <p>The sample instructors, review cards, ratings, and grade charts illustrate how Navigator works. They are fictional, not official university records or evidence about an actual professor. Verify registration information in the current university catalog and registration portal. Send academic data corrections to <a href="mailto:noctivehq@gmail.com">noctivehq@gmail.com</a>.</p>
+      </article>
+      <article id="policy-contact" hidden>
+        <h1>Contact</h1>
+        <h2>Report a correction or content concern</h2>
+        <p>For inaccurate information, a privacy concern, or inappropriate content, identify the page and item, explain the concern, and describe the correction or removal you want. For catalog corrections, a link to an official public source is helpful.</p>
+        <p>Email <a href="mailto:noctivehq@gmail.com">noctivehq@gmail.com</a> for general support, academic data corrections, privacy concerns, or reports of inappropriate reviews. Include only what is needed to identify the issue; do not send transcripts, student IDs, or sensitive personal records.</p>
+      </article>
+    </main>
+    <footer class="policy-footer"><nav aria-label="Policies and contact">
+      <a href="/terms">Terms of Use</a><a href="/privacy">Privacy Policy</a>
+      <a href="/data-transparency">Data Transparency</a><a href="/contact">Contact</a>
+    </nav></footer>
+  </div>
+
+  <div class="modal" id="reviewModal" aria-hidden="true">
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="reviewTitle">
+      <div class="dialog-head">
+        <h3 id="reviewTitle" class="dialog-title">How was your class?</h3>
+        <button type="button" class="close-button" id="closeModal" aria-label="Close form">&times;</button>
+      </div>
+      <div class="review-context" id="reviewContext" aria-live="polite">
+        <span class="review-context-label">Reviewing</span>
+        <strong id="reviewContextCourse">Course</strong>
+        <span aria-hidden="true">·</span>
+        <strong id="reviewContextInstructor">Choose an instructor</strong>
+      </div>
+      <p class="review-disclosure">Temporary note: your review stays on this page and is not published.</p>
+      <form class="experience-form" id="experienceForm">
+        <input type="hidden" id="reviewCourse" />
+        <div class="form-grid review-scope-fields">
+          <label>
+            Which instructor?
+            <select id="reviewInstructor" required>
+              <option value="">Select Instructor</option>
+            </select>
+          </label>
+        </div>
+        <div class="form-grid">
+          <label>
+            Which term?
+            <select id="reviewTerm" required>
+              <option value="">Select Term</option>
+            </select>
+          </label>
+        </div>
+        <fieldset class="review-mood-field"><legend>How did you feel about this class? <small>Optional</small></legend><input type="hidden" id="reviewMood"><div id="reviewMoodOptions"></div><span id="moodNotice" role="status" class="sr-only"></span></fieldset>
+        <div class="rating-grid">
+          <fieldset class="rating-question" data-rating-group="quality">
+            <legend>How was the teaching?</legend>
+            <input type="hidden" id="reviewQuality" value="" />
+            <div class="rating-options" role="radiogroup" aria-label="Teaching quality">
+              <button type="button" class="rating-option" role="radio" data-rating-input="reviewQuality" data-rating-value="1" aria-checked="false" aria-label="1, Poor">1</button>
+              <button type="button" class="rating-option" role="radio" data-rating-input="reviewQuality" data-rating-value="2" aria-checked="false" aria-label="2">2</button>
+              <button type="button" class="rating-option" role="radio" data-rating-input="reviewQuality" data-rating-value="3" aria-checked="false" aria-label="3, Average">3</button>
+              <button type="button" class="rating-option" role="radio" data-rating-input="reviewQuality" data-rating-value="4" aria-checked="false" aria-label="4">4</button>
+              <button type="button" class="rating-option" role="radio" data-rating-input="reviewQuality" data-rating-value="5" aria-checked="false" aria-label="5, Excellent">5</button>
+            </div>
+            <div class="rating-scale-labels" aria-hidden="true"><span><strong>1</strong> Poor</span><span><strong>3</strong> Average</span><span><strong>5</strong> Excellent</span></div>
+          </fieldset>
+          <fieldset class="rating-question" data-rating-group="difficulty">
+            <legend>How difficult was the class?</legend>
+            <input type="hidden" id="reviewDifficulty" value="" />
+            <div class="rating-options" role="radiogroup" aria-label="Course difficulty">
+              <button type="button" class="rating-option" role="radio" data-rating-input="reviewDifficulty" data-rating-value="1" aria-checked="false" aria-label="1, Very Easy">1</button>
+              <button type="button" class="rating-option" role="radio" data-rating-input="reviewDifficulty" data-rating-value="2" aria-checked="false" aria-label="2">2</button>
+              <button type="button" class="rating-option" role="radio" data-rating-input="reviewDifficulty" data-rating-value="3" aria-checked="false" aria-label="3, Moderate">3</button>
+              <button type="button" class="rating-option" role="radio" data-rating-input="reviewDifficulty" data-rating-value="4" aria-checked="false" aria-label="4">4</button>
+              <button type="button" class="rating-option" role="radio" data-rating-input="reviewDifficulty" data-rating-value="5" aria-checked="false" aria-label="5, Very Difficult">5</button>
+            </div>
+            <div class="rating-scale-labels" aria-hidden="true"><span><strong>1</strong> Very Easy</span><span><strong>3</strong> Moderate</span><span><strong>5</strong> Very Difficult</span></div>
+          </fieldset>
+        </div>
+        <div class="review-choice-grid">
+          <fieldset class="review-question">
+            <legend>Would you take this class again?</legend>
+            <input type="hidden" id="reviewAgain" value="" />
+            <div class="choice-options" role="radiogroup" aria-label="Would take this class again">
+              <button type="button" class="choice-option" role="radio" data-choice-input="reviewAgain" data-choice-value="Yes" aria-checked="false">Yes</button>
+              <button type="button" class="choice-option" role="radio" data-choice-input="reviewAgain" data-choice-value="No" aria-checked="false">No</button>
+            </div>
+          </fieldset>
+          <fieldset class="review-question optional-question">
+            <legend>Self-Reported Grade <span>Optional</span></legend>
+            <input type="hidden" id="reviewGrade" value="" />
+            <p class="review-field-support">Please select the grade you received in this course, if you wish to share it.</p>
+            <div class="choice-options grade-options" role="radiogroup" aria-label="Self-Reported Grade">
+              <button type="button" class="choice-option" role="radio" data-choice-input="reviewGrade" data-choice-value="A" aria-checked="false">A</button>
+              <button type="button" class="choice-option" role="radio" data-choice-input="reviewGrade" data-choice-value="B" aria-checked="false">B</button>
+              <button type="button" class="choice-option" role="radio" data-choice-input="reviewGrade" data-choice-value="C" aria-checked="false">C</button>
+              <button type="button" class="choice-option" role="radio" data-choice-input="reviewGrade" data-choice-value="D" aria-checked="false">D</button>
+              <button type="button" class="choice-option" role="radio" data-choice-input="reviewGrade" data-choice-value="F" aria-checked="false">F</button>
+              <button type="button" class="choice-option" role="radio" data-choice-input="reviewGrade" data-choice-value="W" aria-checked="false">W</button>
+            </div>
+            <p class="review-field-disclosure">This grade is self-reported and is not independently verified.</p>
+          </fieldset>
+        </div>
+        <!-- The hidden checkboxes preserve the existing review data contract. -->
+        <fieldset class="review-categories" id="reviewCategorySelector">
+          <legend>What stood out? <span>Optional</span></legend>
+          <div class="category-chip-list" id="reviewCategoryChips" role="group" aria-label="Feedback categories"></div>
+          <div class="review-category-checks" hidden aria-hidden="true">
+            <label><input type="checkbox" name="reviewCategory" value="Workload"> Workload</label>
+            <label><input type="checkbox" name="reviewCategory" value="Teaching style"> Teaching Style</label>
+            <label><input type="checkbox" name="reviewCategory" value="Attendance Matters"> Attendance Matters</label>
+            <label><input type="checkbox" name="reviewCategory" value="Classroom expectations"> Classroom Expectations</label>
+            <label><input type="checkbox" name="reviewCategory" value="Lecture Heavy"> Lecture Heavy</label>
+            <label><input type="checkbox" name="reviewCategory" value="Test Heavy"> Test Heavy</label>
+            <label><input type="checkbox" name="reviewCategory" value="Project Heavy"> Project Heavy</label>
+            <label><input type="checkbox" name="reviewCategory" value="Extra Credit"> Extra Credit</label>
+            <label><input type="checkbox" name="reviewCategory" value="Participation Matters"> Participation Matters</label>
+            <label><input type="checkbox" name="reviewCategory" value="Group Projects"> Group Projects</label>
+            <label><input type="checkbox" name="reviewCategory" value="Practical Assignments"> Practical Assignments</label>
+          </div>
+        </fieldset>
+        <label class="review-comment-question">
+          What should another student know?
+          <textarea id="reviewText" maxlength="1000" placeholder="Share feedback about workload, assignments, teaching methods, and classroom expectations."></textarea>
+        </label>
+        <label class="review-enrollment-declaration"><input type="checkbox" id="reviewEnrollmentDeclaration" required /> <span>I confirm that I was enrolled in this course with the selected instructor during the specified semester.</span></label>
+        <p class="review-enrollment-disclosure">This is a self-attested declaration only. It does not verify enrollment or create a verification badge.</p>
+        <div class="form-error" id="reviewFormError" role="alert" aria-live="polite"></div>
+        <div class="form-actions">
+          <button type="button" class="ghost-button" id="cancelModal">Cancel</button>
+          <button type="submit" class="primary-button">Share review</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal info-modal" id="aboutInfoModal" aria-hidden="true">
+    <div class="dialog info-dialog" role="dialog" aria-modal="true" aria-labelledby="aboutInfoTitle">
+      <div class="dialog-head"><h3 class="dialog-title" id="aboutInfoTitle">Why Navigator exists</h3><button type="button" class="close-button" data-close-about-info aria-label="Close information">&times;</button></div>
+      <div class="info-dialog-content" id="aboutInfoContent"></div>
+    </div>
+  </div>
+
+  <div class="modal support-modal" id="supportModal" aria-hidden="true">
+    <div class="dialog support-dialog" role="dialog" aria-modal="true" aria-labelledby="supportTitle">
+      <div class="dialog-head"><h3 class="dialog-title" id="supportTitle">A little love goes a long way.</h3><button type="button" class="close-button" data-close-support aria-label="Close support">&times;</button></div>
+      <p>Your support helps us keep academic information free and accessible for everyone. Whether you contribute or simply use Navigator, we're glad you're here.</p>
+          <form id="supportForm" class="support-form" novalidate>
+        <fieldset><legend>Choose an optional amount</legend><div class="support-amounts" role="radiogroup" aria-label="Optional support amount"><button type="button" class="support-amount" data-support-amount="1">$1</button><button type="button" class="support-amount" data-support-amount="2">$2</button><button type="button" class="support-amount" data-support-amount="5">$5</button><button type="button" class="support-amount" data-support-amount="other">Other amount</button></div></fieldset>
+        <label class="support-custom-amount" id="supportCustomAmount" hidden>Custom amount<input type="number" id="supportAmountInput" min="0.01" step="0.01" inputmode="decimal" placeholder="0.00" aria-describedby="supportAmountError"></label>
+        <p class="form-error" id="supportAmountError" role="alert" aria-live="polite"></p>
+        <p class="support-disclosure">Optional support. Always free.</p>
+        <div class="form-actions"><button type="button" class="ghost-button" data-close-support>Not now</button><button type="submit" class="primary-button">Preview support</button></div>
+        <p class="support-confirmation" id="supportConfirmation" role="status" aria-live="polite" hidden>This is a preview. No money was collected.</p>
+      </form>
+    </div>
+  </div>
+
+  <aside class="navigator-pin-dock" id="navigatorPinDock" aria-label="Navigator Pins" hidden>
+    <div class="navigator-pin-dock-head">
+      <div>
+        <strong>Navigator Pins</strong>
+        <span id="navigatorPinStatus" class="navigator-pin-status" role="status" aria-live="polite"></span>
+      </div>
+      <button type="button" class="navigator-pin-drawer-trigger" id="navigatorPinDrawerTrigger" aria-expanded="false" aria-controls="navigatorPinCards">Pins <span id="navigatorPinCount">0</span></button>
+    </div>
+    <div class="navigator-pin-cards" id="navigatorPinCards"></div>
+  </aside>
+
+
+  <script src="/app.js?v=0.4.0-dev.1"></script>
+</body>
+</html>
